@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DataBridge for ATAS — User Guide</title>
+<style>
+  :root {
+    --bg: #f6f8fa;
+    --card: #ffffff;
+    --text: #1f2328;
+    --muted: #59636e;
+    --border: #d0d7de;
+    --accent: #0969da;
+    --warn-bg: #fff8c5;
+    --warn-border: #d4a72c;
+    --danger-bg: #ffebe9;
+    --danger-border: #cf222e;
+    --code-bg: #f0f3f6;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 28px 18px 48px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.55;
+  }
+  .container { max-width: 860px; margin: 0 auto; }
+  header { margin-bottom: 22px; }
+  h1 { margin: 0 0 6px; font-size: 1.75rem; }
+  .subtitle { margin: 0; color: var(--muted); font-size: 1rem; }
+  .badge {
+    display: inline-block;
+    background: #ddf4ff;
+    color: #0969da;
+    border: 1px solid #54aeff66;
+    border-radius: 999px;
+    padding: 2px 10px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    margin-bottom: 8px;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px 22px;
+    margin-bottom: 18px;
+    box-shadow: 0 1px 2px rgba(31, 35, 40, 0.04);
+  }
+  h2 { margin: 0 0 10px; font-size: 1.2rem; }
+  p { margin: 0 0 10px; }
+  ul, ol { margin: 6px 0 12px 22px; padding: 0; }
+  li { margin-bottom: 5px; }
+  .callout {
+    background: var(--warn-bg);
+    border-left: 4px solid var(--warn-border);
+    padding: 10px 14px;
+    border-radius: 6px;
+    font-size: 0.95rem;
+    margin-top: 8px;
+  }
+  .callout.danger {
+    background: var(--danger-bg);
+    border-left-color: var(--danger-border);
+  }
+  code {
+    background: var(--code-bg);
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 0.9em;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 10px 0 12px;
+    font-size: 0.9rem;
+  }
+  th, td {
+    text-align: left;
+    vertical-align: top;
+    border: 1px solid var(--border);
+    padding: 8px 10px;
+  }
+  th { background: var(--code-bg); }
+  a { color: var(--accent); text-decoration: none; font-weight: 600; }
+  a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="badge">DataBridge for ATAS v1.0.0 &bull; Completed bars only</div>
+    <h1>User Guide</h1>
+    <p class="subtitle">Capabilities, main service methods, current limitations, and troubleshooting.</p>
+  </header>
+
+  <section class="card">
+    <div class="callout" style="margin-top:0;">
+      <strong>This release reads completed bars/bricks only.</strong> It cannot read the forming candle or identify an entry trigger while that candle is still forming.
+    </div>
+    <p style="margin-top:12px;margin-bottom:0;">Use it to inspect completed-bar indicator conditions, review setups, and analyse loaded chart history. A reading of the last completed bar does not describe the current unfinished bar.</p>
+  </section>
+
+  <section class="card">
+    <h2>What DataBridge for ATAS Does</h2>
+    <p>DataBridge for ATAS lets a connected AI application request candle data and stored numeric indicator values from your ATAS charts on this PC. One <strong>DataBridge Reader</strong> indicator on a chart covers all panels on that chart. The reader has no visible plot, and it reads existing indicators rather than recreating their calculations.</p>
+    <p>The supported operating arrangement is <strong>ATAS Classic or ATAS X</strong>, one platform at a time, with the matching reader DLL installed. Both readers connect automatically to the same background host (<code>DataBridge.Host.exe</code>).</p>
+    <p style="margin-bottom:0;">Everything stays on your local PC using same-user named pipes and an authenticated loopback HTTP endpoint (<code>127.0.0.1</code>). There is no cloud relay and no order-execution capability.</p>
+  </section>
+
+  <section class="card">
+    <h2>Getting a Chart Connected</h2>
+    <ol>
+      <li>Open ATAS Classic or ATAS X and let your chart finish loading.</li>
+      <li>Open the chart's <strong>Indicators</strong> window and add the <strong>DataBridge Reader</strong> indicator (<strong>Indicators &rarr; Diagnostics &rarr; DataBridge Reader</strong>) once to that chart. <strong>This indicator is what registers the chart with the DataBridge service</strong> — without it attached, a chart will not be registered or visible to DataBridge.</li>
+      <li>Repeat for any other charts you want accessible. Installing the DLL makes it available; it does not attach it automatically.</li>
+      <li>Connect your AI application once using the <a href="CONNECTION_GUIDE.html">Connection Guide</a> (copy-paste setup prompt). <strong>DataBridge for ATAS starts automatically with Windows</strong>, so you do not need to repeat setup on future sessions &mdash; simply say <strong>&ldquo;Use DataBridge for ATAS to &hellip;&rdquo;</strong> whenever you want to refer to it explicitly.</li>
+      <li>Ask it to list the indicators on your chosen chart before requesting values.</li>
+    </ol>
+    <p style="margin-bottom:0;">The host runs independently of your AI application. Normal reads happen on demand when requested. A background history capture is a finite data-collection job, not a live signal watcher.</p>
+  </section>
+
+  <section class="card">
+    <h2>Capabilities &amp; Main Service Methods</h2>
+    <p>DataBridge exposes <strong>10 MCP tools</strong> covering discovery, single-bar or range reads, time-range reads, and full loaded-history downloads:</p>
+    <table>
+      <thead>
+        <tr><th style="width:22%;">Capability</th><th style="width:28%;">Method(s)</th><th>What it does</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Chart &amp; indicator discovery</strong></td>
+          <td><code>list_charts</code>, <code>list_indicators</code>, <code>resolve_indicator</code></td>
+          <td>Lists every chart registered via the <strong>DataBridge Reader</strong> indicator (chart type, nominal size/units, tick size, session/timezone metadata, and loaded bar count) and every attached indicator across all panels with its live scalar settings and series names.</td>
+        </tr>
+        <tr>
+          <td><strong>Single bar or bar range (by index)</strong></td>
+          <td><code>read_completed_bars</code></td>
+          <td>Retrieves either <strong>a single completed bar</strong> (<code>count = 1</code>) or <strong>a contiguous range of completed bars</strong> (up to <strong>500 bars</strong>, <strong>64 indicators</strong>, and <strong>20,000 series cells</strong> per call &mdash; page through larger ranges using <code>nextIndex</code>). Returns exact bar index, recorded timestamp, OHLC, and exact decimal indicator values, preserving same-time Renko cascade bars.</td>
+        </tr>
+        <tr>
+          <td><strong>Time-range reads</strong></td>
+          <td><code>read_completed_bars_by_time</code></td>
+          <td>Retrieves completed bars whose recorded candle timestamp falls within an inclusive start/end range (or exact timestamp matches, preserving all equal-time bars). Uses raw candle-clock ISO timestamps with no assumed UTC or display-timezone conversion. Bounded scans return <code>nextIndex</code> to continue paging.</td>
+        </tr>
+        <tr>
+          <td><strong>Download loaded history &amp; read offline</strong></td>
+          <td><code>collect_completed_history</code>, <code>get_history_collection</code>, <code>list_history_collections</code>, <code>cancel_history_collection</code>, <code>read_collected_bars</code></td>
+          <td>Captures a frozen snapshot of up to <strong>200,000 loaded completed bars</strong> (up to <strong>512 indicators</strong>, <strong>10,000,000 series cells</strong>, and <strong>1 GB</strong> of raw evidence) in the background inside <code>DataBridge.Host.exe</code>. Captures survive AI client disconnects and must pass <strong>two full SHA-256-verified read passes</strong> before becoming readable offline via <code>read_collected_bars</code> (no ATAS call needed once complete).</td>
+        </tr>
+      </tbody>
+    </table>
+    <p style="margin-bottom:0;"><strong>What history can be brought back?</strong> Only the history <strong>currently loaded on your ATAS chart</strong>. DataBridge does not fetch extra historical bars from your broker or data feed beyond what ATAS has loaded.</p>
+  </section>
+
+  <section class="card">
+    <h2>Current Limitations (What It Cannot Do)</h2>
+    <div class="callout danger" style="margin-top:0;margin-bottom:12px;">
+      <strong>Per-bar numeric <code>ValueDataSeries</code> only &mdash; no orderbook / DOM / footprint tables.</strong><br>
+      DataBridge can <strong>only</strong> read indicators that attach numeric values to individual candles/bricks via ATAS's <code>ValueDataSeries</code> (such as RSI, VZO, Moving Averages, MACD, VWAP lines, Fisher transforms, and custom numeric series &mdash; including hidden ones). It is <strong>currently of no use</strong> for any indicator or data that does not attach a value series to individual candles.
+    </div>
+    <ul style="margin-bottom:0;">
+      <li><strong>No orderbook / DOM / Level 2 market depth</strong> data.</li>
+      <li><strong>No per-price-level footprint / cluster tables</strong> (unless an indicator separately publishes a per-bar numeric summary series).</li>
+      <li><strong>No chart drawings, custom graphics, or range fills</strong>, and no <strong>standalone ATAS widgets</strong> (such as standalone Market Pressure or DOM Pressure windows). Unsupported non-numeric series are reported explicitly as <code>unsupported-series-type</code>.</li>
+      <li><strong>Completed bars only:</strong> The forming bar (<code>loadedBars - 1</code>) is always excluded. No intrabar alerts/triggers or order execution.</li>
+      <li><strong>Loaded history &amp; snapshot-only cache:</strong> Saved captures are immutable snapshots of what was loaded at capture time &mdash; they do not auto-update as new bars form, and reloading/restarting ATAS can shift bar indices.</li>
+      <li><strong>Observational values (repainting &amp; warmup):</strong> Returns currently stored values; does not prove an indicator never repaints, and a stored <code>0</code> is not proof of warmup completion.</li>
+      <li><strong>One running ATAS platform at a time:</strong> Supported for either ATAS Classic or ATAS X individually (not both simultaneously).</li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2>What Counts as Completed?</h2>
+    <p>The reader treats the newest bar in ATAS (<code>loadedBars - 1</code>) as forming and excludes it. The preceding bar becomes eligible when ATAS advances to a new bar.</p>
+    <p>For example, while bar 101 is forming, the newest readable bar is 100. Once ATAS starts bar 102, bar 101 becomes eligible, subject to the chart and selected indicators being ready to read. Requesting the forming bar returns an error rather than substituting provisional data.</p>
+    <p style="margin-bottom:0;">For Renko and range charts, completion depends on the chart's construction rules, not a fixed waiting time. The recorded candle timestamp is not necessarily its completion time. A timestamp query also reads completed bars only; it cannot recover what an unfinished candle looked like at that instant.</p>
+  </section>
+
+  <section class="card">
+    <h2>Completed Does Not Mean Permanently Unchanging</h2>
+    <p>The service returns the values currently stored by the attached indicators. An indicator may recalculate or repaint older values. History reloads and settings changes can also change them.</p>
+    <p style="margin-bottom:0;">A value read today from an old completed bar is not automatically evidence that the same value was visible at the original time. Agreement between repeated reads checks consistency at capture time; it does not prove that an indicator never repaints.</p>
+  </section>
+
+  <section class="card">
+    <h2>Switching Between ATAS Classic and ATAS X</h2>
+    <p>Finish any active history capture before closing the current platform. Open the other platform and a chart with <strong>DataBridge Reader</strong> attached. Ask your AI application to refresh the chart list and indicator list before reading.</p>
+    <p style="margin-bottom:0;">The same host discovers the new connection without restarting. Previous chart and indicator IDs must not be reused. An old bridge registration expires after about 20 seconds without its heartbeat. A capture cannot continue on a different platform's chart.</p>
+  </section>
+
+  <section class="card">
+    <h2>Checking Status &amp; Troubleshooting</h2>
+    <p>Run <strong>Start Menu &rarr; DataBridge for ATAS &rarr; DataBridge for ATAS - Status &amp; Setup Check</strong> to see:</p>
+    <ul>
+      <li>Whether <code>DataBridge.Host.exe</code> is running (version, PID, port, timeout)</li>
+      <li>Which indicator DLLs are installed for Classic and X</li>
+      <li>Which charts are currently registered</li>
+      <li>Configuration snippets for your AI client (no token required)</li>
+    </ul>
+    <p>If the newest value seems old:</p>
+    <ul>
+      <li>Check that you are reading the intended chart and that the <strong>DataBridge Reader</strong> indicator (<strong>Indicators &rarr; Diagnostics &rarr; DataBridge Reader</strong>) is added to it.</li>
+      <li>Let chart history and indicator calculations finish loading.</li>
+      <li>Confirm whether another bar has actually completed.</li>
+      <li>Distinguish a fresh live read (<code>read_completed_bars</code>) from a saved history dataset (<code>read_collected_bars</code>). Saved datasets do not update automatically.</li>
+      <li>After changing platform, chart configuration, or indicators, refresh discovery (<code>list_charts</code> &rarr; <code>list_indicators</code>) before reading again.</li>
+    </ul>
+    <p style="margin-bottom:0;">Local logs live under <code>%LOCALAPPDATA%\DataBridge\ATAS\logs\</code>. Captured history datasets live under <code>%LOCALAPPDATA%\DataBridge\ATAS\history\</code>.</p>
+  </section>
+
+  <section class="card">
+    <h2>Planned Future Scope</h2>
+    <p style="margin-bottom:0;">A planned future extension is on-demand snapshots of the forming candle's currently stored numeric values, explicitly labelled provisional with a capture timestamp. Continuous entry-trigger monitoring, signal delivery, and order execution remain outside scope.</p>
+  </section>
+
+  <section class="card">
+    <h2>Uninstalling</h2>
+    <p style="margin-bottom:0;">Uninstall from <strong>Windows Settings &rarr; Apps &rarr; Installed apps &rarr; DataBridge for ATAS</strong>. Uninstall stops <code>DataBridge.Host.exe</code>, removes the startup entry, removes only <code>DataBridge.AtasReader.dll</code> / <code>DataBridge.AtasReaderX.dll</code>, and deletes <code>config.json</code>, <code>host.lock</code>, <code>bridges\</code>, and <code>logs\</code>. Your saved captures under <code>%LOCALAPPDATA%\DataBridge\ATAS\history\</code> are preserved by default.</p>
+  </section>
+</div>
+</body>
+</html>

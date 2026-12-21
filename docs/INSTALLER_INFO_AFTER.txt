@@ -1,0 +1,32 @@
+DataBridge for ATAS — Next Steps
+================================
+
+Installation is complete. Remember: this release reads COMPLETED BARS ONLY
+(the forming bar is excluded; no alerts or order execution).
+
+1. Add the DataBridge Reader indicator to a chart in ATAS:
+   Open ATAS Classic or ATAS X, load a chart, open the chart's Indicators
+   window, and add the indicator:
+     Indicators -> Diagnostics -> DataBridge Reader
+   This indicator is what registers the chart with the DataBridge service.
+   Without it attached, a chart will not be registered or visible to
+   DataBridge. (Add it once per chart; it has no visible plot and covers
+   all panels on that chart.)
+
+2. Connect your AI app once (no manual config editing needed):
+   Open the Connection Guide (leave the checkbox ticked on the next screen,
+   or use Start Menu -> DataBridge for ATAS -> DataBridge for ATAS -
+   Connection Guide) and follow the 3 steps.
+
+   Note: cloud-hosted AI services accessed only through a web browser with
+   no local PC capabilities (for example ChatGPT, Gemini, or Claude in a
+   standard web browser) cannot connect to software on your local PC.
+
+   DataBridge for ATAS starts automatically with Windows. Once connected,
+   you do not need to repeat setup — simply say "Use DataBridge for ATAS
+   to ..." in future chats.
+
+3. Check status anytime:
+   Run Start Menu -> DataBridge for ATAS -> DataBridge for ATAS - Status &
+   Setup Check to confirm the background host is running, the indicator DLL
+   is installed, and your charts are registered.

@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>DataBridge.Host</AssemblyName>
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.4.0" />
+    <Compile Include="../Shared/Protocol.cs" Link="Shared/Protocol.cs" />
+    <Compile Include="../Shared/BridgeClient.cs" Link="Shared/BridgeClient.cs" />
+    <Compile Include="../History/HistoryCollector.cs" Link="History/HistoryCollector.cs" />
+  </ItemGroup>
+</Project>

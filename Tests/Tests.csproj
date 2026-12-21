@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>DataBridge.Tests</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Shared/*.cs" Link="Shared/%(Filename)%(Extension)" />
+    <Compile Include="../History/*.cs" Link="History/%(Filename)%(Extension)" />
+    <Compile Include="../Reader/DataBridgeReader.cs" Link="DataBridgeReader.cs" />
+    <Compile Include="../Reader/ChartMetadataCapture.cs" Link="ChartMetadataCapture.cs" />
+  </ItemGroup>
+</Project>
