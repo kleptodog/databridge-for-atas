@@ -1,6 +1,6 @@
-# DataBridge for ATAS v1.1.0 — Release Notes (Local Release Candidate)
+# DataBridge for ATAS v1.1.0 — Release Notes (Beta)
 
-**Status:** Unofficial community project — **local release candidate** pending live ATAS Classic and ATAS X acceptance (not affiliated with, endorsed by, or supported by ATAS).  
+**Status:** Unofficial community project — **beta prerelease** (not affiliated with, endorsed by, or supported by ATAS).  
 **Code signing:** The Windows installer is **currently unsigned**. Windows SmartScreen may display an unrecognized-app warning. Always verify the SHA-256 checksum below before running.
 
 ## Data Modes & Key Limitations
@@ -41,7 +41,10 @@ See [COMPATIBILITY.md](COMPATIBILITY.md) for the full compatibility table.
 
 - Built against **ATAS Classic `8.0.17.240`** and **ATAS X `8.0.16.689`** reference assemblies (0 warnings, 0 errors across all 5 Release projects).
 - Automated suite (`DataBridge.Tests`, simulated ATAS contracts + compiled Release host/proxy integration + late-mutation timing probes + distinct-series budget checks): **302 passed, 0 failed**.
-- **Pending before publication:** Live `1.1.0` acceptance on ATAS Classic and ATAS X separately (including `v1.0.1 -> v1.1.0` upgrade preserving existing history).
+- **Isolated live acceptance (`v1.0.1 -> v1.1.0` upgrade + ATAS Classic `8.0.17.240` + ATAS X `8.0.16.689`, 1,521 logged calls): Conditional pass — zero code bugs or data-integrity failures.**
+  - Passed: per-user upgrade (`config.json` port preserved, all 6 binaries matched checksums, all 26 pre-existing `v1.0.1` history files byte-identical and deserialized nullable fields as `null`), offline 13-tool contract & all 13 `get_usage_guide` topics, `list_panels` (~1/10th full inventory size, `OwnScale1` kept separate with `isPricePanel: true`, empty/collapsed panels retained, duplicate-reader rejection), eye toggle (`ChartObject.Visible`) with constant `mappingRevision`, 200-bar visible-price-panel workflow, `resolve_indicator` scope, completed-bar forming-row rejection, Wilder `RSI(14)` math match (10/10 completed + current on both editions), `read_current_values` (`false`/`true`) with clean live rollovers on M5 & Renko 2, and 6 two-pass live captures (1,600 files, 800 payload pairs) verified offline.
+  - **Observed `panelIndex` ordering:** `panelIndex` follows internal `ChartData.Panels` collection order (`"Chart"` at `0`, Classic `OwnScale*` overlays carrying `isPricePanel: true` at their creation index). On observed Classic `8.0.17.240` and ATAS X `8.0.16.689` charts, non-price subpanels (`isPricePanel: false`) ran bottom-to-top—so visual top-to-bottom subpanel rank ran high-to-low—though ATAS does not formally guarantee layout order as an API contract.
+  - **Remaining open live edge cases (covered in automated tests where applicable):** historical crosshair RSI display, live close-only indicator, `showZeroValue=false`, live forming oscillator zero, 1-bar startup / `1->2` first close, forced mid-call rollover race, and direct drag reorder on Classic. Note that the installer checks for running ATAS across Windows sessions and may warn if ATAS is open in another session.
 
 ## Verifying Downloads on Windows
 

@@ -41,7 +41,7 @@ public static class UsageGuide
             ["chart_id"],
             ["include_members"],
             "Compact panel layout discovery (panelId, panelIndex, label, isPricePanel, indicatorCount, totalSeriesCount, numericSeriesCount, optional short members with eye-icon visible).",
-            "Skips settings, sources, and full series listings. Issues NO read-authorising revision. isPricePanel uses three-valued OR of IPanel.IsChart | IPanel.OverlayOnPrice (either true -> true; both false -> false; partial/unavailable -> null). OwnScale* overlays remain distinct panel groups with isPricePanel=true.",
+            "Skips settings, sources, and full series listings. Issues NO read-authorising revision. panelIndex is 0-based internal ChartData.Panels collection order (Chart at 0; OwnScale* overlays carry isPricePanel=true at their creation index; on observed Classic 8.0.17.240 and ATAS X 8.0.16.689 charts, non-price subpanels run bottom-to-top so visual top-to-bottom rank runs high-to-low, though ATAS does not formally guarantee layout order). isPricePanel uses three-valued OR of IPanel.IsChart | IPanel.OverlayOnPrice (either true -> true; both false -> false; partial/unavailable -> null). OwnScale* overlays remain distinct panel groups with isPricePanel=true.",
             new { tool = "list_panels", arguments = new { chart_id = "<chartId>", include_members = true } }),
         new(
             "list_indicators",

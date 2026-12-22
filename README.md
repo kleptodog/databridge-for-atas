@@ -1,17 +1,21 @@
 # DataBridge for ATAS
 
-Ask your AI assistant about the charts you already use in **ATAS Classic** or **ATAS X**. DataBridge is a free, read-only bridge that runs on your Windows PC and connects ATAS to AI apps through the Model Context Protocol (MCP).
+Ask your AI assistant about the charts you already use in **ATAS Classic** or **ATAS X**. DataBridge is a free, read-only local bridge for Windows that connects ATAS to MCP-compatible AI apps—letting you inspect completed bars, check provisional live values, discover indicators by panel or visibility, and capture verified bar history for offline analysis.
 
 ## What it does
 
-- **DataBridge Reader** reads completed bars, optional provisional current-bar values, and the numeric values your indicators store for each bar. One reader covers every panel on that chart.
-- **Your AI assistant** can list charts, panels, and indicators (including filtering by price panel or eye visibility), look up a time range, ask `get_usage_guide` for workflow examples, or answer questions like “What was RSI(14) at the close of each of the last five bars?”
+Add **DataBridge Reader** once per chart to cover every panel on that chart. Through 13 local MCP tools, your AI assistant can:
 
-Completed-bar tools (`read_completed_bars`, `read_completed_bars_by_time`, `collect_completed_history`) always exclude the forming bar. A separate `read_current_values` tool returns an explicitly provisional snapshot of the forming bar's latest stored values. DataBridge cannot read order book depth, footprint tables, drawings or standalone widgets. It cannot send alerts or place, change or cancel orders.
+- **Read completed bars & indicator history** — fetch OHLC and stored per-bar numeric `ValueDataSeries` values by index or timestamp range (`read_completed_bars`, `read_completed_bars_by_time`), or run two-pass SHA-256-verified background history captures (`collect_completed_history`) that remain readable after ATAS closes. Completed-bar tools always exclude the forming bar.
+- **Inspect provisional live values** — take an on-demand snapshot of the currently forming bar's latest stored OHLC and indicator values (`read_current_values`), optionally paired with the last verified completed bar side by side.
+- **Discover charts, panels & visible indicators** — get compact panel summaries (`list_panels`) and filter indicators by price panel (including own-scale price overlays) or chart eye-icon visibility (`list_indicators`, `resolve_indicator`), enabling queries like *"Give me the last 200 bars of all currently visible indicators on the price panel."*
+- **Self-orient with a built-in AI guide** — query `get_usage_guide` at any time (even when ATAS is closed) for tool parameters, workflow recipes, and troubleshooting rules.
+
+**What it does not do:** DataBridge is strictly read-only. It cannot read order book depth (DOM), footprint tables, chart drawings, or standalone widgets, and it cannot send alerts or place, modify, or cancel orders.
 
 ## Quick install
 
-**Windows 10 or 11 (64-bit)** · `v1.1.0` (local release candidate until published) · [Latest published beta release on GitHub (`v1.0.1`)](https://github.com/kleptodog/databridge-for-atas/releases/tag/v1.0.1)
+**Windows 10 or 11 (64-bit)** · [Download latest beta release (`v1.1.0`)](https://github.com/kleptodog/databridge-for-atas/releases/tag/v1.1.0)
 
 **Installation path** — Keep the default folder. The installer copies the reader to ATAS for your Windows account. No Python, Node.js or build tools are required.
 
