@@ -1,53 +1,79 @@
 # DataBridge for ATAS
 
-A free, open-source, read-only local MCP service that gives compatible AI applications access to **completed bars/bricks and stored numeric indicator values** from your existing ATAS Classic or ATAS X charts.
+Ask your AI assistant about the charts you already use in **ATAS Classic** or **ATAS X**. DataBridge is a free, read-only bridge that runs on your Windows PC and connects ATAS to AI apps through the Model Context Protocol (MCP).
 
-> **Data mode: Completed bars &amp; per-bar numeric series only.**
-> This release excludes the currently forming candle/bar and only reads indicators that attach numeric `ValueDataSeries` values to individual candles (it cannot currently read orderbook/DOM depth, per-price footprint tables, drawings, or standalone widgets). It does not monitor intrabar entry triggers, send alerts, or place/modify/cancel orders.
+## What it does
 
----
+- **DataBridge Reader** reads completed candles and Renko bricks from your chart, along with the numeric values your indicators already store. One reader covers every panel on that chart.
+- **Your AI assistant** can list charts and indicators, look up a time range, or answer questions like “What was RSI(14) at the close of each of the last five bricks?”
+- **History capture** saves completed bars and indicator values on your PC. DataBridge reads the selected history twice and checks that both passes match, so you can analyse the saved copy after closing ATAS.
 
-## Key Features
+DataBridge excludes the forming bar. It cannot read order book depth, footprint tables, drawings or standalone widgets. It cannot send alerts or place, change or cancel orders.
 
-- **Reads existing indicators directly** — open your chart's **Indicators** window and add the **DataBridge Reader** indicator (**Indicators → Diagnostics → DataBridge Reader**) once per chart; it covers all panels on that chart with no visible plot and does not recreate, clone, or modify your attached indicators.
-- **ATAS Classic & ATAS X** — separate builds (`DataBridge.AtasReader.dll` / `DataBridge.AtasReaderX.dll`) sharing one local background host (one running platform at a time).
-- **Local transport (read the privacy note carefully):** Uses same-user Windows named pipes and an authenticated loopback HTTP endpoint (`127.0.0.1`) with no cloud relay or telemetry inside DataBridge, and no account/credential traversal. **Your connected AI application may send requested tool results to a cloud provider for processing** — check its privacy settings and your data provider's terms before sharing chart data.
-- **Pure `.NET 10` (no Python, Node, or `.NET` SDK required)** — includes a persistent background host (`DataBridge.Host.exe`) and a lightweight stdio MCP proxy (`DataBridge.McpProxy.exe`).
-- **10 MCP tools:**
-  - Discovery & resolution: `list_charts`, `list_indicators`, `resolve_indicator`
-  - Live completed reads: `read_completed_bars`, `read_completed_bars_by_time`
-  - Verified two-pass local history capture & offline reads: `collect_completed_history`, `get_history_collection`, `list_history_collections`, `cancel_history_collection`, `read_collected_bars`
+## Quick install
 
-## Prerequisites
+**Windows 10 or 11 (64-bit)** · [Download the v1.0.1 beta installer](https://github.com/kleptodog/databridge-for-atas/releases/download/v1.0.1/DataBridge-for-ATAS-Setup-1.0.1.exe) · [Full beta ZIP, checksums and release notes](https://github.com/kleptodog/databridge-for-atas/releases/tag/v1.0.1)
 
-- **Windows 10 / 11 (x64)**
-- **ATAS Classic** and/or **ATAS X**
-- **[Microsoft ASP.NET Core Runtime 10 (Windows x64)](https://dotnet.microsoft.com/en-us/download/dotnet/10.0)** — **not bundled** so Microsoft keeps it updated with security patches. The installer checks for this runtime automatically and guides you to Microsoft's official download page if it is missing. *(ATAS typically installs the .NET Desktop Runtime, which does not include ASP.NET Core.)*
-- **Any local AI application or coding/analysis agent** installed on your Windows PC that supports local MCP tools / local program execution (not limited to a specific vendor — examples include Codex, Claude Code, Antigravity, Kimi Code, Cursor, Claude Desktop, and similar local tools). Cloud-hosted AI services accessed only through a web browser (e.g., ChatGPT, Gemini, or Claude in a standard browser) cannot connect to local PC programs.
+**Installation path** — Keep the default folder. The installer copies the reader to ATAS for your Windows account. No Python, Node.js or build tools are required.
 
-No `.NET` SDK, Python, or Node.js is required to use the installer.
+### Steps
 
-## Quick Start
+1. **Download and check the installer above.** The beta installer is unsigned. Open PowerShell in the download folder and compare the result with the installer entry in [SHA256SUMS.txt](https://github.com/kleptodog/databridge-for-atas/releases/download/v1.0.1/SHA256SUMS.txt). Continue only if they match.
 
-1. Download `DataBridge-for-ATAS-Setup-1.0.1.exe` (or the `DataBridge-for-ATAS-1.0.1-public-beta.zip` bundle) and verify its SHA-256 checksum against `SHA256SUMS.txt` using PowerShell:
    ```powershell
    Get-FileHash .\DataBridge-for-ATAS-Setup-1.0.1.exe -Algorithm SHA256
    ```
-   *(The Windows installer is currently unsigned, so Windows SmartScreen may show an unrecognized-app prompt; verify the checksum before running.)*
-2. Close ATAS and run the installer (per-user install, no admin required for the app itself).
-3. Open ATAS Classic or ATAS X, load a chart, open the chart's **Indicators** window, and add the **DataBridge Reader** indicator (**Indicators → Diagnostics → DataBridge Reader**) once to each chart you want accessible. This indicator is what registers the chart with the DataBridge service — without it attached, a chart will not be registered or visible. *(One reader covers all panels on that chart, including hidden numeric series and exposed public scalar indicator settings.)*
-4. Connect your AI client using [docs/CONNECTION_GUIDE.md](docs/CONNECTION_GUIDE.md) (no token needs to be copied into client configs).
-5. Run **Start Menu → DataBridge for ATAS → Status & Setup Check** to confirm the host is running and your chart is visible.
 
-> **Privacy notice:** DataBridge runs locally and passes the chart data you request to your connected AI application. DataBridge itself has no cloud relay or telemetry. Your AI application may send tool results to a cloud provider for processing. Check its privacy settings and your data provider's terms before sharing chart data. Saved history captures under `%LOCALAPPDATA%\DataBridge\ATAS\history\` remain available after ATAS closes. Never share `%LOCALAPPDATA%\DataBridge\ATAS\config.json`, access tokens, credentials, account numbers, or full chart exports.
+2. **Close ATAS and run the installer.** If it asks for **ASP.NET Core Runtime 10**, install the Windows x64 version from Microsoft, then select **Re-check**.
+3. **Register one chart.** Open ATAS Classic or ATAS X, load a chart with a numeric indicator such as **RSI(14)**, then choose **Indicators → Diagnostics → DataBridge Reader**. Add it once to each chart you want to share. The reader has no visible plot.
+4. **Connect your AI app.** Copy the [one-time setup prompt](docs/CONNECTION_GUIDE.md#step-2-connect-your-ai-app-one-time-setup) into your local AI app. Follow its instructions to reload or restart if needed. No API key is required for DataBridge.
+5. **Test the connection.** Check the privacy note below, then paste this into your AI app.
 
-### Documentation
+> **Privacy:** The reader can access hidden numeric series and exposed indicator settings on registered charts. DataBridge runs locally, but your AI app may send results to a cloud provider. Check your app’s privacy settings and your data provider’s terms before requesting chart data.
 
-- [User Guide](docs/USER_GUIDE.md) — completed-bar semantics, privacy scope, platform switching, repainting caveats, troubleshooting, uninstall.
-- [Connection Guide](docs/CONNECTION_GUIDE.md) — copy-paste setup prompt and privacy notice before first chart data read.
-- [First Verification Checklist](docs/PILOT_CHECKLIST.md) — step-by-step checks for verifying completed readings and forming-bar rejection.
-- [Compatibility Matrix](docs/COMPATIBILITY.md) — exact ATAS builds, automated vs live test status, and untested combinations.
-- [v1.0.1 Public Beta Release Notes](docs/RELEASE_NOTES_v1.0.1.md) — changes, limits, signing status, and checksum verification.
+```text
+Use DataBridge for ATAS to list my connected charts and their timeframes or brick sizes.
+Let me choose a chart, then list its indicators. Once I choose one, show the last three
+completed bars with the time, closing price and indicator value. Exclude the forming bar.
+```
+
+**Chart missing?** Open **Start → DataBridge for ATAS → DataBridge for ATAS - Status & Setup Check**. Check that the host is running and the chart has a reader attached.
+
+## Documentation
+
+- [**docs/CONNECTION_GUIDE.md**](docs/CONNECTION_GUIDE.md) — Copy the setup prompt, connect your AI app and try your first indicator query.
+- [**docs/USER_GUIDE.md**](docs/USER_GUIDE.md) — Learn how completed bars, saved history and privacy settings work.
+- [**docs/PILOT_CHECKLIST.md**](docs/PILOT_CHECKLIST.md) — Compare readings with your ATAS chart and check that the forming bar is excluded.
+- [**docs/COMPATIBILITY.md**](docs/COMPATIBILITY.md) — See which ATAS builds were tested. The [beta release notes on GitHub](https://github.com/kleptodog/databridge-for-atas/releases/tag/v1.0.1) include the later live test results.
+- [**docs/RELEASE_NOTES_v1.0.1.md**](docs/RELEASE_NOTES_v1.0.1.md) — Review installer changes, upgrade notes and known limitations.
+- [**Building from source**](#building-from-source) — Set up the .NET SDK and compile the readers or the full installer.
+
+## Requirements
+
+- **Windows 10 or 11** (x64).
+- **ATAS Classic or ATAS X** installed on the same PC. Run one edition at a time.
+- [**Microsoft ASP.NET Core Runtime 10**](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) for Windows x64. The .NET Desktop Runtime alone is insufficient.
+- **A local AI app that supports MCP**, such as Codex, Claude Code, Antigravity, Kimi Code, Cursor or Claude Desktop. A browser-only chat cannot launch the local DataBridge program.
+
+## License
+
+GNU General Public License v3.0 (GPL-3.0) — see [LICENSE](LICENSE).
+
+You can use, modify and share DataBridge under the terms of the GPL. This is an independent community project. ATAS does not endorse or support it.
+
+---
+
+## Technical reference
+
+DataBridge uses same-user Windows named pipes and an authenticated loopback HTTP endpoint (`127.0.0.1`). The Classic and X readers (`DataBridge.AtasReader.dll` and `DataBridge.AtasReaderX.dll`) share one background host (`DataBridge.Host.exe`). Your AI app connects through the local stdio proxy (`DataBridge.McpProxy.exe`). DataBridge has no cloud relay or telemetry.
+
+| Task | MCP tools |
+| --- | --- |
+| Find charts and indicators | `list_charts`, `list_indicators`, `resolve_indicator` |
+| Read completed bars | `read_completed_bars`, `read_completed_bars_by_time` |
+| Capture and read history | `collect_completed_history`, `get_history_collection`, `list_history_collections`, `cancel_history_collection`, `read_collected_bars` |
+
+The reader supports per-bar numeric `ValueDataSeries`. Saved captures remain under `%LOCALAPPDATA%\DataBridge\ATAS\history\` after ATAS closes. Keep `%LOCALAPPDATA%\DataBridge\ATAS\config.json`, credentials, tokens, account numbers and full chart exports private.
 
 ## Building from Source
 
@@ -72,14 +98,9 @@ Outputs are staged framework-dependent (`--no-self-contained -r win-x64`) into `
 
 ## Disclaimer
 
-- **Independent, unofficial community project.** DataBridge for ATAS is **not** affiliated with, endorsed by, or supported by ATAS.
 - **Internal reflection:** To read existing attached chart indicators without recreating them, the reader accesses undocumented ATAS internals (`ChartCore`, `Data.Panels`, `IPanel.Indicators`). Future ATAS platform updates may require updating `Shared/ChartIndicatorAccess.cs` or `Reader/ChartMetadataCapture.cs`.
 - **Observational reads only:** Returned values reflect whatever each indicator currently stores; indicators may recalculate or repaint historical values. No warranty is provided — see [LICENSE](LICENSE).
 
 ## Planned Future Scope
 
 A future release may add on-demand snapshots of the forming candle's currently stored numeric values, explicitly labelled provisional with a capture timestamp. Continuous entry-trigger monitoring, alerts, and order execution are permanently out of scope.
-
-## License
-
-Licensed under the **GNU General Public License v3.0 (GPL-3.0)** — see [LICENSE](LICENSE) for the full text. You are free to use, share, and modify this software, provided that distributed modifications are also made available under GPL-3.0.
