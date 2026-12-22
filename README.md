@@ -4,8 +4,8 @@ Ask your AI assistant about the charts you already use in **ATAS Classic** or **
 
 ## What it does
 
-- **DataBridge Reader** reads completed candles and Renko bricks from your chart, along with the numeric values your indicators already store. One reader covers every panel on that chart.
-- **Your AI assistant** can list charts and indicators, look up a time range, or answer questions like “What was RSI(14) at the close of each of the last five bricks?”
+- **DataBridge Reader** reads completed bars and the numeric values your indicators store for each bar. One reader covers every panel on that chart.
+- **Your AI assistant** can list charts and indicators, look up a time range, or answer questions like “What was RSI(14) at the close of each of the last five bars?”
 
 DataBridge excludes the forming bar. It cannot read order book depth, footprint tables, drawings or standalone widgets. It cannot send alerts or place, change or cancel orders.
 
@@ -31,7 +31,7 @@ DataBridge excludes the forming bar. It cannot read order book depth, footprint 
 > **Privacy:** The reader can access hidden numeric series and exposed indicator settings on registered charts. DataBridge runs locally, but your AI app may send results to a cloud provider. Check your app’s privacy settings and your data provider’s terms before requesting chart data.
 
 ```text
-Use DataBridge for ATAS to list my connected charts and their timeframes or brick sizes.
+Use DataBridge for ATAS to list my connected charts and show the instrument and chart type for each.
 Let me choose a chart, then list its indicators. Once I choose one, show the last three
 completed bars with the time, closing price and indicator value. Exclude the forming bar.
 ```
