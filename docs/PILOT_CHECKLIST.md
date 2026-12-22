@@ -1,8 +1,8 @@
-# DataBridge for ATAS — Pilot Tester Checklist
+# DataBridge for ATAS — Pilot Tester Checklist (v1.1.0)
 
-Follow these six parts in order. Total time is usually about 10 minutes.
+Follow these six parts in order. Total time is usually about 10–15 minutes.
 
-> **Reminder:** DataBridge for ATAS reads **completed bars only**. It cannot read the currently forming bar, monitor intrabar triggers, or place orders.
+> **Reminder:** Completed-bar tools (`read_completed_bars`, `read_completed_bars_by_time`, `collect_completed_history`) strictly exclude the forming bar. The separate `read_current_values` tool returns an explicitly provisional snapshot of the forming bar's latest stored values. DataBridge cannot monitor intrabar triggers or place orders.
 
 ---
 
@@ -16,11 +16,11 @@ Follow these six parts in order. Total time is usually about 10 minutes.
 
 ## Part 2 — Install & Verify Locally
 
-- [ ] Run `DataBridge-for-ATAS-Setup-1.0.1.exe`.
+- [ ] Run `DataBridge-for-ATAS-Setup-1.1.0.exe`.
   - If prompted for **Microsoft ASP.NET Core Runtime 10 (Windows x64)**, click **Download from Microsoft**, install it, then click **Re-check**.
   - No `.NET` SDK, Python, or Node.js is required.
 - [ ] Leave the finish-screen options ticked (or open **Start Menu → DataBridge for ATAS → DataBridge for ATAS - Status & Setup Check** afterwards) and confirm:
-  - `Service:` reports **`RUNNING (v1.0.1 ...)`**
+  - `Service:` reports **`RUNNING (v1.1.0 ...)`**
   - Your ATAS edition's indicator DLL (`DataBridge Reader` for **ATAS Classic** or **ATAS X**) reports **`Installed`**
 
 ---
@@ -43,7 +43,7 @@ Follow these six parts in order. Total time is usually about 10 minutes.
 
 ---
 
-## Part 5 — Verify Completed Bars & Forming-Bar Boundary (Connection Guide Step 3)
+## Part 5 — Verify Completed Bars, Panels, Usage Guide & Current Values (Connection Guide Step 3)
 
 - [ ] **Privacy check before requesting chart data:** DataBridge runs locally and passes the chart data you request to your connected AI application. DataBridge itself has no cloud relay or telemetry, but your AI application may send tool results to a cloud provider for processing. Check your AI app's privacy settings and your data provider's terms before sharing chart data. Saved captures remain on disk after ATAS closes.
 - [ ] In the **Connection Guide**, under **Step 3**, click **Copy First Test Prompt** and paste it into your AI app.
@@ -51,9 +51,13 @@ Follow these six parts in order. Total time is usually about 10 minutes.
 - [ ] Compare one returned row against the same candle in ATAS using the crosshair:
   - Match by **bar position and close** as well as time (multiple Renko bricks can share the same timestamp).
   - Confirm `RSI(14)` matches to the precision displayed in ATAS.
-- [ ] Ask your AI app for the `RSI(14)` of the **currently forming** bar.
-  - Confirm it reports the value as **unavailable / rejected** rather than returning provisional data.
+- [ ] Confirm `read_completed_bars` **rejects** the currently forming bar (`loadedBars - 1`).
 - [ ] Once a **new bar begins** in ATAS, ask again for the latest completed bar and confirm the bar that was just forming is now readable.
+- [ ] *(New in v1.1.0)* Ask your AI app to:
+  - Call `list_panels` to show the chart's panels and series counts.
+  - List only visible price-panel indicators (`is_price_panel: true, visible: true`), then toggle an indicator's eye icon and re-check.
+  - Call `read_current_values` (with `include_last_completed: true`) and confirm the response labels the forming bar as provisional alongside the last completed bar.
+  - Call `get_usage_guide` (works even when ATAS is closed).
 
 ---
 
@@ -64,8 +68,8 @@ Follow these six parts in order. Total time is usually about 10 minutes.
 - [ ] Send back quick feedback covering:
   1. Your Windows version, ATAS edition (Classic or X) & build number, and which AI app you used.
   2. Roughly how long setup took and whether you needed any extra download (such as ASP.NET Core Runtime 10).
-  3. Whether the completed bar values matched ATAS, whether the forming bar was properly excluded, and whether autostart worked after signing back in.
-  4. Any confusing step or exact error message (include version `1.0.1` and which part/step you were on).
+  3. Whether completed-bar values matched ATAS, whether `read_completed_bars` excluded the forming bar, whether `read_current_values` and `list_panels` behaved as expected, and whether autostart worked after signing back in.
+  4. Any confusing step or exact error message (include version `1.1.0` and which part/step you were on).
   5. The first useful question you asked about your own chart.
 
 > **Privacy note:** Never share `%LOCALAPPDATA%\DataBridge\ATAS\config.json`, access tokens, credentials, account numbers, or full chart exports when sending feedback.

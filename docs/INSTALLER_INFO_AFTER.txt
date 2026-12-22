@@ -1,8 +1,10 @@
-DataBridge for ATAS — Next Steps
-================================
+DataBridge for ATAS — Next Steps (v1.1.0)
+==========================================
 
-Installation is complete. Remember: this release reads COMPLETED BARS ONLY
-(the forming bar is excluded; no alerts or order execution).
+Installation is complete. Completed-bar tools strictly exclude the forming
+bar; the separate read_current_values tool provides on-demand provisional
+snapshots of the forming bar's latest stored values. No alerts or order
+execution.
 
 1. Add the DataBridge Reader indicator to a chart in ATAS:
    Open ATAS Classic or ATAS X, load a chart, open the chart's Indicators
@@ -24,7 +26,8 @@ Installation is complete. Remember: this release reads COMPLETED BARS ONLY
 
    DataBridge for ATAS starts automatically with Windows. Once connected,
    you do not need to repeat setup — simply say "Use DataBridge for ATAS
-   to ..." in future chats.
+   to ..." in future chats. Your AI can call get_usage_guide anytime for
+   tool schemas and workflow examples.
 
 3. Check status anytime:
    Run Start Menu -> DataBridge for ATAS -> DataBridge for ATAS - Status &

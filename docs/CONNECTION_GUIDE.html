@@ -137,7 +137,7 @@
 <body>
 <div class="container">
   <header>
-    <div class="badge">DataBridge for ATAS v1.0.1 &bull; Public beta &bull; Completed bars only</div>
+    <div class="badge">DataBridge for ATAS v1.1.0 &bull; Local RC &bull; Completed bars + provisional current values</div>
     <h1>Connection Guide</h1>
     <p class="subtitle">Three quick steps to connect your AI assistant — no manual config file editing needed.</p>
   </header>
@@ -181,7 +181,7 @@
       </div>
       <pre id="setup-prompt">Please connect yourself to DataBridge for ATAS, which I have installed on this Windows PC.
 
-It is a read-only local stdio MCP service for reading completed ATAS bars/bricks and stored numeric indicator values. No API key or bearer token is needed in the MCP configuration.
+It is a read-only local stdio MCP service for reading completed ATAS bars/bricks, panel layouts, optional provisional current-bar values, and stored numeric indicator values. No API key or bearer token is needed in the MCP configuration.
 
 The proxy executable is installed at:
 %LOCALAPPDATA%\Programs\DataBridge for ATAS\DataBridge.McpProxy.exe
@@ -212,7 +212,7 @@ Please:
 
 If the databridge_atas MCP tools are not visible in your tool list yet, do NOT troubleshoot or edit any configuration files — simply tell me the server is still registering or needs a reload/new chat so I can wait 10–15 seconds and retry.</pre>
     </div>
-    <p style="margin-top:10px;margin-bottom:0;color:var(--muted);font-size:0.9rem;">DataBridge for ATAS reads <strong>completed bars only</strong>. Asking for the currently forming bar should return an error or unavailable notice rather than provisional data.</p>
+    <p style="margin-top:10px;margin-bottom:0;color:var(--muted);font-size:0.9rem;">Completed-bar tools strictly exclude the forming bar. The separate <code>read_current_values</code> tool provides provisional forming-bar snapshots, and <code>get_usage_guide</code> offers built-in examples.</p>
   </section>
 
   <section class="card">
@@ -254,12 +254,15 @@ If the databridge_atas MCP tools are not visible in your tool list yet, do NOT t
           <tr><th>Tool</th><th>Purpose</th></tr>
         </thead>
         <tbody>
+          <tr><td><code>get_usage_guide</code></td><td>Return in-memory tool docs, examples, workflows, and troubleshooting (works without ATAS)</td></tr>
           <tr><td><code>list_charts</code></td><td>List connected ATAS Classic / X charts with DataBridge Reader attached</td></tr>
-          <tr><td><code>list_indicators</code></td><td>List all attached indicators and live scalar settings across chart panels</td></tr>
-          <tr><td><code>resolve_indicator</code></td><td>Find indicators by <code>type_name</code>, <code>name</code>, <code>settings</code>, <code>panel</code>, or <code>series_id</code></td></tr>
-          <tr><td><code>read_completed_bars</code></td><td>Read completed OHLC + stored numeric series by exact bar index</td></tr>
-          <tr><td><code>read_completed_bars_by_time</code></td><td>Read completed bars in an inclusive raw candle-clock ISO range</td></tr>
-          <tr><td><code>collect_completed_history</code></td><td>Start a verified two-pass local history capture</td></tr>
+          <tr><td><code>list_panels</code></td><td>List compact panel layout and series counts without settings or a read revision</td></tr>
+          <tr><td><code>list_indicators</code></td><td>List attached indicators and settings; optional <code>panel_id</code>, <code>panel_index</code>, <code>is_price_panel</code>, <code>visible</code> filters</td></tr>
+          <tr><td><code>resolve_indicator</code></td><td>Find indicators by <code>type_name</code> or <code>name</code> (plus optional <code>settings</code>, <code>panel</code>, <code>series_id</code>, and panel/<code>visible</code> filters)</td></tr>
+          <tr><td><code>read_completed_bars</code></td><td>Read completed OHLC + stored numeric series by exact bar index (excludes forming bar)</td></tr>
+          <tr><td><code>read_completed_bars_by_time</code></td><td>Read completed bars in an inclusive raw candle-clock ISO range (excludes forming bar)</td></tr>
+          <tr><td><code>read_current_values</code></td><td>Read provisional forming-bar snapshot (optional two-pass verified <code>lastCompleted</code> comparison)</td></tr>
+          <tr><td><code>collect_completed_history</code></td><td>Start a verified two-pass local history capture (completed bars only)</td></tr>
           <tr><td><code>get_history_collection</code></td><td>Poll capture progress and retrieve the manifest after completion</td></tr>
           <tr><td><code>list_history_collections</code></td><td>List local captures (all states) without calling ATAS</td></tr>
           <tr><td><code>cancel_history_collection</code></td><td>Request cancellation of an active capture</td></tr>

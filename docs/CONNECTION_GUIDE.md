@@ -37,7 +37,7 @@ Open your local AI app on this PC and paste the prompt below. It will find DataB
 ```text
 Please connect yourself to DataBridge for ATAS, which I have installed on this Windows PC.
 
-It is a read-only local stdio MCP service for reading completed ATAS bars/bricks and stored numeric indicator values. No API key or bearer token is needed in the MCP configuration.
+It is a read-only local stdio MCP service for reading completed ATAS bars/bricks, panel layouts, optional provisional current-bar values, and stored numeric indicator values. No API key or bearer token is needed in the MCP configuration.
 
 The proxy executable is installed at:
 %LOCALAPPDATA%\Programs\DataBridge for ATAS\DataBridge.McpProxy.exe
@@ -64,7 +64,7 @@ Using DataBridge for ATAS, list my connected ATAS charts and their timeframes or
 If the databridge_atas MCP tools are not visible in your tool list yet, do NOT troubleshoot or edit any configuration files — simply tell me the server is still registering or needs a reload/new chat so I can wait 10–15 seconds and retry.
 ```
 
-*(Note: DataBridge for ATAS reads **completed bars only**. Asking for the currently forming bar should return an error or unavailable notice rather than provisional data.)*
+*(Note: `read_completed_bars`, `read_completed_bars_by_time`, and `collect_completed_history` strictly exclude the forming bar. A separate `read_current_values` tool returns an explicitly provisional snapshot of the forming bar's latest stored numeric values. Your AI can call `get_usage_guide` anytime for examples.)*
 
 ---
 
@@ -100,16 +100,19 @@ Most traders can ignore this section — it is included for AI assistants or adv
 - **Args:** `[]`
 - **Helper flags:** `--check` (status & chart check), `--print-config` (prints escaped JSON and TOML snippets)
 
-### Available MCP Tools (10)
+### Available MCP Tools (13)
 
 | Tool | Purpose |
 |---|---|
+| `get_usage_guide` | Return in-memory tool docs, examples, workflows, and troubleshooting (works without ATAS) |
 | `list_charts` | List connected ATAS Classic / X charts with DataBridge Reader attached |
-| `list_indicators` | List all attached indicators and live scalar settings across chart panels |
-| `resolve_indicator` | Find indicators by `type_name`, `name`, `settings`, `panel`, or `series_id` |
-| `read_completed_bars` | Read completed OHLC + stored numeric series by exact bar index |
-| `read_completed_bars_by_time` | Read completed bars in an inclusive raw candle-clock ISO range |
-| `collect_completed_history` | Start a verified two-pass local history capture |
+| `list_panels` | List compact panel layout and series counts without settings or a read revision |
+| `list_indicators` | List attached indicators and settings; optional `panel_id`, `panel_index`, `is_price_panel`, `visible` filters |
+| `resolve_indicator` | Find indicators by `type_name` or `name` (plus optional `settings`, `panel`, `series_id`, and panel/`visible` filters) |
+| `read_completed_bars` | Read completed OHLC + stored numeric series by exact bar index (excludes forming bar) |
+| `read_completed_bars_by_time` | Read completed bars in an inclusive raw candle-clock ISO range (excludes forming bar) |
+| `read_current_values` | Read provisional forming-bar snapshot (optional two-pass verified `lastCompleted` comparison) |
+| `collect_completed_history` | Start a verified two-pass local history capture (completed bars only) |
 | `get_history_collection` | Poll capture progress and retrieve the manifest after completion |
 | `list_history_collections` | List local captures (all states) without calling ATAS |
 | `cancel_history_collection` | Request cancellation of an active capture |

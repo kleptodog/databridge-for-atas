@@ -93,16 +93,16 @@
 <body>
 <div class="container">
   <header>
-    <div class="badge">DataBridge for ATAS v1.0.1 &bull; Public beta &bull; Completed bars only</div>
+    <div class="badge">DataBridge for ATAS v1.1.0 &bull; Local RC &bull; Completed bars + provisional current values</div>
     <h1>User Guide</h1>
-    <p class="subtitle">Capabilities, main service methods, current limitations, and troubleshooting.</p>
+    <p class="subtitle">Capabilities, main service methods, panels, current values, limitations, and troubleshooting.</p>
   </header>
 
   <section class="card">
     <div class="callout" style="margin-top:0;">
-      <strong>This release reads completed bars/bricks only.</strong> It cannot read the forming candle or identify an entry trigger while that candle is still forming.
+      <strong>Completed-bar tools strictly exclude the forming bar.</strong> The separate <code>read_current_values</code> tool provides an on-demand, explicitly provisional snapshot of the forming bar&rsquo;s latest stored numeric values.
     </div>
-    <p style="margin-top:12px;margin-bottom:0;">Use it to inspect completed-bar indicator conditions, review setups, and analyse loaded chart history. A reading of the last completed bar does not describe the current unfinished bar.</p>
+    <p style="margin-top:12px;margin-bottom:0;">Use completed-bar tools for backtesting, bar-close checks, and loaded chart history. Use <code>read_current_values</code> to ask what attached indicators currently store right now (with optional side-by-side comparison to the last completed bar). No alerts or order execution.</p>
   </section>
 
   <section class="card">
@@ -131,38 +131,48 @@
       <li>Open the chart's <strong>Indicators</strong> window and add the <strong>DataBridge Reader</strong> indicator (<strong>Indicators &rarr; Diagnostics &rarr; DataBridge Reader</strong>) once to that chart. <strong>This indicator is what registers the chart with the DataBridge service</strong> — without it attached, a chart will not be registered or visible to DataBridge.</li>
       <li>Repeat for any other charts you want accessible. Installing the DLL makes it available; it does not attach it automatically.</li>
       <li>Connect your AI application once using the <a href="CONNECTION_GUIDE.html">Connection Guide</a> (copy-paste setup prompt). <strong>DataBridge for ATAS starts automatically with Windows</strong>, so you do not need to repeat setup on future sessions &mdash; simply say <strong>&ldquo;Use DataBridge for ATAS to &hellip;&rdquo;</strong> whenever you want to refer to it explicitly.</li>
-      <li>Ask it to list the indicators on your chosen chart before requesting values.</li>
+      <li>Ask your AI to call <code>get_usage_guide</code> anytime (even when ATAS is closed) for tool details, multi-step workflows, and call examples.</li>
     </ol>
     <p style="margin-bottom:0;">The host runs independently of your AI application. Normal reads happen on demand when requested. A background history capture is a finite data-collection job, not a live signal watcher.</p>
   </section>
 
   <section class="card">
     <h2>Capabilities &amp; Main Service Methods</h2>
-    <p>DataBridge exposes <strong>10 MCP tools</strong> covering discovery, single-bar or range reads, time-range reads, and full loaded-history downloads:</p>
+    <p>DataBridge v1.1.0 exposes <strong>13 MCP tools</strong> (<strong>11 read-only</strong>, 2 local-write) covering built-in help, chart/panel/indicator discovery, completed-bar reads, provisional current-value snapshots, and full loaded-history downloads:</p>
     <table>
       <thead>
         <tr><th style="width:22%;">Capability</th><th style="width:28%;">Method(s)</th><th>What it does</th></tr>
       </thead>
       <tbody>
         <tr>
-          <td><strong>Chart &amp; indicator discovery</strong></td>
-          <td><code>list_charts</code>, <code>list_indicators</code>, <code>resolve_indicator</code></td>
-          <td>Lists every chart registered via the <strong>DataBridge Reader</strong> indicator (chart type, nominal size/units, tick size, session/timezone metadata, and loaded bar count) and every attached indicator across all panels with its live scalar settings and series names.</td>
+          <td><strong>Built-in usage guide</strong></td>
+          <td><code>get_usage_guide</code></td>
+          <td>Returns in-memory <code>overview</code>, any exact tool-name topic with call examples, multi-step <code>workflows</code>, and <code>troubleshooting</code>. Works even when ATAS is closed.</td>
         </tr>
         <tr>
-          <td><strong>Single bar or bar range (by index)</strong></td>
+          <td><strong>Chart, panel &amp; indicator discovery</strong></td>
+          <td><code>list_charts</code>, <code>list_panels</code>, <code>list_indicators</code>, <code>resolve_indicator</code></td>
+          <td>Lists registered charts, compact panel summaries (<code>panelId</code>, 0-based collection <code>panelIndex</code>, <code>isPricePanel</code>, <code>totalSeriesCount</code>, <code>numericSeriesCount</code>, optional short members &mdash; no settings/revision), and attached indicators across all panels. <code>list_indicators</code> and <code>resolve_indicator</code> support optional intersection filters (<code>panel_id</code>, <code>panel_index</code>, <code>is_price_panel</code>, <code>visible</code>). <code>resolve_indicator</code> still requires <code>type_name</code> or <code>name</code>.</td>
+        </tr>
+        <tr>
+          <td><strong>Single bar or bar range (completed only)</strong></td>
           <td><code>read_completed_bars</code></td>
-          <td>Retrieves either <strong>a single completed bar</strong> (<code>count = 1</code>) or <strong>a contiguous range of completed bars</strong> (up to <strong>500 bars</strong>, <strong>64 indicators</strong>, and <strong>20,000 series cells</strong> per call &mdash; page through larger ranges using <code>nextIndex</code>). Returns exact bar index, recorded timestamp, OHLC, and exact decimal indicator values, preserving same-time Renko cascade bars.</td>
+          <td>Retrieves completed bars (<code>count = 1..500</code>, up to <strong>64 indicators</strong> and <strong>20,000 series cells</strong> per call). Strictly excludes the forming bar (<code>loadedBars - 1</code>). Returns exact bar index, recorded timestamp, OHLC, and exact decimal values, preserving same-time Renko cascade bars.</td>
         </tr>
         <tr>
-          <td><strong>Time-range reads</strong></td>
+          <td><strong>Time-range reads (completed only)</strong></td>
           <td><code>read_completed_bars_by_time</code></td>
           <td>Retrieves completed bars whose recorded candle timestamp falls within an inclusive start/end range (or exact timestamp matches, preserving all equal-time bars). Uses raw candle-clock ISO timestamps with no assumed UTC or display-timezone conversion. Bounded scans return <code>nextIndex</code> to continue paging.</td>
         </tr>
         <tr>
+          <td><strong>Current forming-bar values (provisional)</strong></td>
+          <td><code>read_current_values</code></td>
+          <td>Single-attempt, fast-fail observational snapshot of the forming bar (<code>loadedBars - 1</code>) with <code>observationStartUtc</code>/<code>observationEndUtc</code>, <code>barState: "forming"</code>, and <code>isForming: true</code>. Optional <code>include_last_completed: true</code> adds a two-pass verified <code>lastCompleted</code> comparison (charging both rows to the 20,000-cell cap; <code>null</code> with reason on 1-bar charts).</td>
+        </tr>
+        <tr>
           <td><strong>Download loaded history &amp; read offline</strong></td>
           <td><code>collect_completed_history</code>, <code>get_history_collection</code>, <code>list_history_collections</code>, <code>cancel_history_collection</code>, <code>read_collected_bars</code></td>
-          <td>Captures a frozen snapshot of up to <strong>200,000 loaded completed bars</strong> (up to <strong>512 indicators</strong>, <strong>10,000,000 series cells</strong>, and <strong>1 GB</strong> of raw evidence) in the background inside <code>DataBridge.Host.exe</code>. Captures survive AI client disconnects and must pass <strong>two full SHA-256-verified read passes</strong> before becoming readable offline via <code>read_collected_bars</code> (no ATAS call needed once complete).</td>
+          <td>Captures a frozen snapshot of up to <strong>200,000 loaded completed bars</strong> (up to <strong>512 indicators</strong>, <strong>10,000,000 series cells</strong>, and <strong>1 GB</strong> of raw evidence) in the background inside <code>DataBridge.Host.exe</code>. Captures survive AI client disconnects and must pass <strong>two full SHA-256-verified read passes</strong> before becoming readable offline via <code>read_collected_bars</code>.</td>
         </tr>
       </tbody>
     </table>
@@ -179,7 +189,9 @@
       <li><strong>No orderbook / DOM / Level 2 market depth</strong> data.</li>
       <li><strong>No per-price-level footprint / cluster tables</strong> (unless an indicator separately publishes a per-bar numeric summary series).</li>
       <li><strong>No chart drawings, custom graphics, or range fills</strong>, and no <strong>standalone ATAS widgets</strong> (such as standalone Market Pressure or DOM Pressure windows). Unsupported non-numeric series are reported explicitly as <code>unsupported-series-type</code>.</li>
-      <li><strong>Completed bars only:</strong> The forming bar (<code>loadedBars - 1</code>) is always excluded. No intrabar alerts/triggers or order execution.</li>
+      <li><strong>Zero vs uninitialized:</strong> ATAS <code>ValueDataSeries</code> stores non-nullable <code>decimal</code> values, so an unwritten slot holds <code>0</code> rather than <code>null</code>. <code>showZeroValue</code> is display metadata only.</li>
+      <li><strong>Completed vs current snapshots:</strong> Completed-bar reads verify two equal observational passes; <code>read_current_values</code> is a single provisional snapshot with structural/rollover checks (bar-close-only indicators may hold stale/<code>0</code> values while forming).</li>
+      <li><strong>No alerts, triggers, or order execution.</strong></li>
       <li><strong>Loaded history &amp; snapshot-only cache:</strong> Saved captures are immutable snapshots of what was loaded at capture time &mdash; they do not auto-update as new bars form, and reloading/restarting ATAS can shift bar indices.</li>
       <li><strong>Observational values (repainting &amp; warmup):</strong> Returns currently stored values; does not prove an indicator never repaints, and a stored <code>0</code> is not proof of warmup completion.</li>
       <li><strong>One running ATAS platform at a time:</strong> Supported for either ATAS Classic or ATAS X individually (not both simultaneously).</li>
@@ -226,8 +238,12 @@
   </section>
 
   <section class="card">
-    <h2>Planned Future Scope</h2>
-    <p style="margin-bottom:0;">A planned future extension is on-demand snapshots of the forming candle's currently stored numeric values, explicitly labelled provisional with a capture timestamp. Continuous entry-trigger monitoring, signal delivery, and order execution remain outside scope.</p>
+    <h2>Panels, Overlays &amp; Eye Visibility (v1.1.0)</h2>
+    <ul style="margin-bottom:0;">
+      <li><strong>Grouped price panel &amp; <code>OwnScale</code> overlays:</strong> Normal <code>"Chart"</code> indicators share one logical price panel (<code>isPricePanel: true</code>). Classic <code>OwnScale*</code> overlays (<code>OverlayOnPrice == true</code>) stay in their own panel group while also reporting <code>isPricePanel: true</code>. Partial/unavailable flags stay <code>null</code> and are excluded from both <code>true</code> and <code>false</code> filters.</li>
+      <li><strong>Collection order:</strong> <code>panelIndex</code> is 0-based <code>ChartData.Panels</code> collection order; <code>panelId</code> is a stable runtime identity for the life of the reader.</li>
+      <li><strong>Eye visibility (<code>visible</code>):</strong> Reports <code>ChartObject.Visible</code> at discovery time. Unfiltered calls still return all attached indicators (including hidden ones). Toggling eye visibility, collapsing, or hiding a panel never invalidates <code>mappingRevision</code>.</li>
+    </ul>
   </section>
 
   <section class="card">

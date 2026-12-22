@@ -4,23 +4,23 @@ Ask your AI assistant about the charts you already use in **ATAS Classic** or **
 
 ## What it does
 
-- **DataBridge Reader** reads completed bars and the numeric values your indicators store for each bar. One reader covers every panel on that chart.
-- **Your AI assistant** can list charts and indicators, look up a time range, or answer questions like “What was RSI(14) at the close of each of the last five bars?”
+- **DataBridge Reader** reads completed bars, optional provisional current-bar values, and the numeric values your indicators store for each bar. One reader covers every panel on that chart.
+- **Your AI assistant** can list charts, panels, and indicators (including filtering by price panel or eye visibility), look up a time range, ask `get_usage_guide` for workflow examples, or answer questions like “What was RSI(14) at the close of each of the last five bars?”
 
-DataBridge excludes the forming bar. It cannot read order book depth, footprint tables, drawings or standalone widgets. It cannot send alerts or place, change or cancel orders.
+Completed-bar tools (`read_completed_bars`, `read_completed_bars_by_time`, `collect_completed_history`) always exclude the forming bar. A separate `read_current_values` tool returns an explicitly provisional snapshot of the forming bar's latest stored values. DataBridge cannot read order book depth, footprint tables, drawings or standalone widgets. It cannot send alerts or place, change or cancel orders.
 
 ## Quick install
 
-**Windows 10 or 11 (64-bit)** · [Download the v1.0.1 beta installer](https://github.com/kleptodog/databridge-for-atas/releases/download/v1.0.1/DataBridge-for-ATAS-Setup-1.0.1.exe) · [Full beta ZIP, checksums and release notes](https://github.com/kleptodog/databridge-for-atas/releases/tag/v1.0.1)
+**Windows 10 or 11 (64-bit)** · `v1.1.0` (local release candidate until published) · [Latest published beta release on GitHub (`v1.0.1`)](https://github.com/kleptodog/databridge-for-atas/releases/tag/v1.0.1)
 
 **Installation path** — Keep the default folder. The installer copies the reader to ATAS for your Windows account. No Python, Node.js or build tools are required.
 
 ### Steps
 
-1. **Download and check the installer above.** The beta installer is unsigned. Open PowerShell in the download folder and compare the result with the installer entry in [SHA256SUMS.txt](https://github.com/kleptodog/databridge-for-atas/releases/download/v1.0.1/SHA256SUMS.txt). Continue only if they match.
+1. **Download and check the installer above.** The beta installer is unsigned. Open PowerShell in the download folder and compare the result with the installer entry in `SHA256SUMS.txt`. Continue only if they match.
 
    ```powershell
-   Get-FileHash .\DataBridge-for-ATAS-Setup-1.0.1.exe -Algorithm SHA256
+   Get-FileHash .\DataBridge-for-ATAS-Setup-1.1.0.exe -Algorithm SHA256
    ```
 
 2. **Close ATAS and run the installer.** If it asks for **ASP.NET Core Runtime 10**, install the Windows x64 version from Microsoft, then select **Re-check**.
@@ -41,10 +41,10 @@ completed bars with the time, closing price and indicator value. Exclude the for
 ## Documentation
 
 - [**docs/CONNECTION_GUIDE.md**](docs/CONNECTION_GUIDE.md) — Copy the setup prompt, connect your AI app and try your first indicator query.
-- [**docs/USER_GUIDE.md**](docs/USER_GUIDE.md) — Learn how completed bars, saved history and privacy settings work.
-- [**docs/PILOT_CHECKLIST.md**](docs/PILOT_CHECKLIST.md) — Compare readings with your ATAS chart and check that the forming bar is excluded.
-- [**docs/COMPATIBILITY.md**](docs/COMPATIBILITY.md) — See which ATAS builds were tested. The [beta release notes on GitHub](https://github.com/kleptodog/databridge-for-atas/releases/tag/v1.0.1) include the later live test results.
-- [**docs/RELEASE_NOTES_v1.0.1.md**](docs/RELEASE_NOTES_v1.0.1.md) — Review installer changes, upgrade notes and known limitations.
+- [**docs/USER_GUIDE.md**](docs/USER_GUIDE.md) — Learn how completed bars, current-value snapshots, panels, saved history and privacy settings work.
+- [**docs/PILOT_CHECKLIST.md**](docs/PILOT_CHECKLIST.md) — Compare readings with your ATAS chart and check both the forming-bar boundary and new v1.1 features.
+- [**docs/COMPATIBILITY.md**](docs/COMPATIBILITY.md) — See which ATAS builds were tested and what live checks remain pending.
+- [**docs/RELEASE_NOTES_v1.1.0.md**](docs/RELEASE_NOTES_v1.1.0.md) — Review v1.1.0 additions, compatibility notes and known limitations.
 - [**Building from source**](#building-from-source) — Set up the .NET SDK and compile the readers or the full installer.
 
 ## Requirements
@@ -68,8 +68,10 @@ DataBridge uses same-user Windows named pipes and an authenticated loopback HTTP
 
 | Task | MCP tools |
 | --- | --- |
-| Find charts and indicators | `list_charts`, `list_indicators`, `resolve_indicator` |
+| Learn usage & examples | `get_usage_guide` |
+| Find charts, panels and indicators | `list_charts`, `list_panels`, `list_indicators`, `resolve_indicator` |
 | Read completed bars | `read_completed_bars`, `read_completed_bars_by_time` |
+| Read provisional current values | `read_current_values` |
 | Capture and read history | `collect_completed_history`, `get_history_collection`, `list_history_collections`, `cancel_history_collection`, `read_collected_bars` |
 
 The reader supports per-bar numeric `ValueDataSeries`. Saved captures remain under `%LOCALAPPDATA%\DataBridge\ATAS\history\` after ATAS closes. Keep `%LOCALAPPDATA%\DataBridge\ATAS\config.json`, credentials, tokens, account numbers and full chart exports private.
@@ -81,7 +83,7 @@ ATAS's proprietary assemblies (`ATAS.Indicators.dll`, `Utils.Common.dll`, `OFT.R
 Requirements:
 - `.NET 10 SDK`
 - **Both** ATAS Classic (`C:\Program Files (x86)\ATAS Platform`) **and** ATAS X (`C:\Program Files\ATAS X`) to run the full release script (`build-release.ps1` builds **both** `Reader` and `ReaderX`). *End users installing the release only need their chosen platform, and developers building a single reader project directly (`dotnet build Reader\Reader.csproj` or `dotnet build ReaderX\ReaderX.csproj`) only need that platform.*
-- [Inno Setup 6](https://jrsoftware.org/isinfo.php) to compile `dist\DataBridge-for-ATAS-Setup-1.0.1.exe` (the full release build requires `ISCC.exe` so a stale installer can never be packaged).
+- [Inno Setup 6](https://jrsoftware.org/isinfo.php) to compile `dist\DataBridge-for-ATAS-Setup-1.1.0.exe` (the full release build requires `ISCC.exe` so a stale installer can never be packaged).
 
 ```powershell
 # Run full build, automated test suite, framework-dependent staging, Inno Setup compile,
@@ -100,6 +102,6 @@ Outputs are staged framework-dependent (`--no-self-contained -r win-x64`) into `
 - **Internal reflection:** To read existing attached chart indicators without recreating them, the reader accesses undocumented ATAS internals (`ChartCore`, `Data.Panels`, `IPanel.Indicators`). Future ATAS platform updates may require updating `Shared/ChartIndicatorAccess.cs` or `Reader/ChartMetadataCapture.cs`.
 - **Observational reads only:** Returned values reflect whatever each indicator currently stores; indicators may recalculate or repaint historical values. No warranty is provided — see [LICENSE](LICENSE).
 
-## Planned Future Scope
+## Out of Scope
 
-A future release may add on-demand snapshots of the forming candle's currently stored numeric values, explicitly labelled provisional with a capture timestamp. Continuous entry-trigger monitoring, alerts, and order execution are permanently out of scope.
+Continuous intrabar entry-trigger monitoring, alerts, order placement/modification/cancellation, and non-numeric data (orderbook/DOM depth, per-price footprint tables, drawings, standalone widgets) are outside the scope of DataBridge for ATAS.

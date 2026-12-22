@@ -1,17 +1,24 @@
-DataBridge for ATAS — Version 1.0.1 (Public Beta)
-=================================================
+DataBridge for ATAS — Version 1.1.0 (Local Release Candidate)
+============================================================
 
-IMPORTANT: COMPLETED BARS ONLY
+DATA MODES: COMPLETED BARS + OPTIONAL PROVISIONAL CURRENT VALUES
 
 This release gives your AI application read-only access to completed ATAS
-bricks/candles and their stored numeric indicator values.
+bricks/candles, panel-aware indicator discovery, built-in usage examples,
+and an optional separate snapshot of the forming bar's latest stored values.
 
 What it DOES:
   - Reads completed OHLC bars and stored numeric ValueDataSeries outputs
-    from existing indicators already attached to your ATAS charts.
+    from existing indicators already attached to your ATAS charts
+    (read_completed_bars*, collect_completed_history strictly exclude the
+    forming bar).
+  - Offers a separate read_current_values tool for on-demand provisional
+    snapshots of the forming bar's currently stored numeric values
+    (with optional two-pass verified lastCompleted comparison).
+  - Adds compact panel discovery (list_panels), price-panel / eye-visibility
+    filtering on list_indicators and resolve_indicator, and built-in
+    in-memory usage examples (get_usage_guide).
   - Works with ATAS Classic or ATAS X (one running platform at a time).
-  - Supports on-demand reads by bar index or raw candle timestamp, plus
-    verified local history capture.
   - Communicates locally on your PC (127.0.0.1 + same-user named pipes).
 
 Privacy & data scope:
@@ -29,9 +36,9 @@ Privacy & data scope:
     full chart exports.
 
 What it does NOT do:
-  - Does NOT read the currently forming candle/bar.
   - Does NOT monitor intrabar entry triggers or send alerts.
   - Does NOT place, modify, or cancel orders.
+  - Does NOT read orderbook/DOM depth, footprint tables, or chart drawings.
   - Does NOT bundle .NET runtimes (requires Microsoft ASP.NET Core
     Runtime 10 for Windows x64, serviced separately by Microsoft).
 

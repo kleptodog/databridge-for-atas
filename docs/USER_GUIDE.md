@@ -1,12 +1,12 @@
-# DataBridge for ATAS — User Guide
+# DataBridge for ATAS — User Guide (v1.1.0)
 
-**This release reads completed bars/bricks only. It cannot read the forming candle or identify an entry trigger while that candle is still forming.**
+**Completed-bar tools (`read_completed_bars`, `read_completed_bars_by_time`, `collect_completed_history`) strictly exclude the forming bar. A separate `read_current_values` tool returns an explicitly provisional snapshot of the forming bar's latest stored numeric values.**
 
-Use it to inspect completed-bar indicator conditions, review setups, and analyse loaded chart history. A reading of the last completed bar does not describe the current unfinished bar.
+Use completed-bar tools for backtesting, bar-close checks, and loaded chart history. Use `read_current_values` when you want to ask what your chart indicators currently store right now (with optional side-by-side comparison to the last completed bar).
 
 ## What DataBridge for ATAS does
 
-DataBridge for ATAS lets a connected AI application request candle data and stored numeric indicator values from your ATAS charts on this PC. One **DataBridge Reader** indicator on a chart covers all panels on that chart. The reader has no visible plot, and it reads existing indicators rather than recreating their calculations.
+DataBridge for ATAS lets a connected AI application request candle data, panel layout, and stored numeric indicator values from your ATAS charts on this PC. One **DataBridge Reader** indicator on a chart covers all panels on that chart. The reader has no visible plot, and it reads existing indicators rather than recreating their calculations.
 
 The supported operating arrangement is **ATAS Classic or ATAS X**, one platform at a time, with the matching reader DLL installed. Both readers connect automatically to the same background host (`DataBridge.Host.exe`).
 
@@ -25,57 +25,53 @@ The supported operating arrangement is **ATAS Classic or ATAS X**, one platform 
 2. Open the chart's **Indicators** window and add the **DataBridge Reader** indicator (**Indicators → Diagnostics → DataBridge Reader**) once to that chart. This indicator is what registers the chart with the DataBridge service — without it attached, a chart will not be registered or visible to DataBridge.
 3. Repeat for any other charts you want accessible. Installing the DLL makes it available; it does not attach it automatically.
 4. Connect your AI application once using [CONNECTION_GUIDE.md](CONNECTION_GUIDE.md) (copy-paste setup prompt). **DataBridge for ATAS starts automatically with Windows**, so you do not need to repeat setup on future sessions — simply say **"Use DataBridge for ATAS to ..."** whenever you want to refer to it explicitly.
-5. Ask it to list the indicators on your chosen chart before requesting values.
+5. Your AI can call `get_usage_guide` anytime (even when ATAS is closed) for tool details, multi-step workflow recipes, and call examples.
 
 The host runs independently of your AI application. A running service does not mean an AI is continuously watching your chart. Normal reads happen on demand when requested. A background history capture is a finite data-collection job, not a live signal watcher.
 
 ## Capabilities & main service methods
 
-DataBridge exposes **10 MCP tools** covering discovery, single-bar or range reads, time-range reads, and full loaded-history downloads:
+DataBridge v1.1.0 exposes **13 MCP tools** (**11 read-only**, 2 local-write) covering built-in help, chart/panel/indicator discovery, completed-bar reads, provisional current-value reads, and full loaded-history downloads:
 
 | Capability | Method(s) | What it does |
 | --- | --- | --- |
-| **Chart & indicator discovery** | `list_charts`, `list_indicators`, `resolve_indicator` | Lists every chart registered via the **DataBridge Reader** indicator (chart type, nominal size/units, tick size, session/timezone metadata, and loaded bar count) and every attached indicator across all panels with its live scalar settings and series names. |
-| **Single bar or bar range (by index)** | `read_completed_bars` | Retrieves either **a single completed bar** (`count = 1`) or **a contiguous range of completed bars** (up to **500 bars**, **64 indicators**, and **20,000 series cells** per call — page through larger ranges using `nextIndex`). Returns exact bar index, recorded timestamp, OHLC, and exact decimal indicator values, preserving same-time Renko cascade bars. |
-| **Time-range reads** | `read_completed_bars_by_time` | Retrieves completed bars whose recorded candle timestamp falls within an inclusive start/end range (or exact timestamp matches, preserving all equal-time bars). Uses raw candle-clock ISO timestamps with no assumed UTC or display-timezone conversion. Bounded scans return `nextIndex` to continue paging. |
-| **Download loaded history & read offline** | `collect_completed_history`, `get_history_collection`, `list_history_collections`, `cancel_history_collection`, `read_collected_bars` | Captures a frozen snapshot of up to **200,000 loaded completed bars** (up to **512 indicators**, **10,000,000 series cells**, and **1 GB** of raw evidence) in the background inside `DataBridge.Host.exe`. Captures survive AI client disconnects and must pass **two full SHA-256-verified read passes** before becoming readable offline via `read_collected_bars` (no ATAS call needed once complete). |
+| **Built-in usage guide** | `get_usage_guide` | Returns in-memory `overview`, any exact tool-name topic with call examples, multi-step `workflows`, and `troubleshooting`. Works even when ATAS is closed. |
+| **Chart, panel & indicator discovery** | `list_charts`, `list_panels`, `list_indicators`, `resolve_indicator` | Lists registered charts, compact panel summaries (`panelId`, 0-based collection `panelIndex`, `isPricePanel`, `totalSeriesCount`, `numericSeriesCount`, optional short member list — no settings/revision), and attached indicators across all panels. `list_indicators` and `resolve_indicator` accept optional intersection filters (`panel_id`, `panel_index`, `is_price_panel`, `visible`). `resolve_indicator` still requires `type_name` or `name`. |
+| **Single bar or bar range (completed only)** | `read_completed_bars` | Retrieves **completed** bars (`count = 1..500`, up to **64 indicators** and **20,000 series cells** per call). Strictly excludes the forming bar (`loadedBars - 1`). Returns exact bar index, recorded timestamp, OHLC, and exact decimal values, preserving same-time Renko cascade bars. |
+| **Time-range reads (completed only)** | `read_completed_bars_by_time` | Retrieves completed bars whose recorded candle timestamp falls within an inclusive start/end range (or exact timestamp matches, preserving all equal-time bars). Uses raw candle-clock ISO timestamps with no assumed UTC or display-timezone conversion. Bounded scans return `nextIndex` to continue paging. |
+| **Current forming-bar values (provisional)** | `read_current_values` | Returns a single-attempt, fast-fail observational snapshot of the forming bar (`loadedBars - 1`) with `observationStartUtc`/`observationEndUtc`, `barState: "forming"`, and `isForming: true`. Optional `include_last_completed: true` adds a two-pass verified `lastCompleted` comparison (charging both rows to the 20,000-cell cap; `null` with reason on 1-bar charts). |
+| **Download loaded history & read offline** | `collect_completed_history`, `get_history_collection`, `list_history_collections`, `cancel_history_collection`, `read_collected_bars` | Captures a frozen snapshot of up to **200,000 loaded completed bars** (up to **512 indicators**, **10,000,000 series cells**, and **1 GB** of raw evidence) in the background inside `DataBridge.Host.exe`. Captures survive AI client disconnects and must pass **two full SHA-256-verified read passes** before becoming readable offline via `read_collected_bars`. |
 
 **What history can be brought back?** Only the history **currently loaded on your ATAS chart**. DataBridge does not fetch extra historical bars from your broker or data feed beyond what ATAS has loaded.
 
-## Current limitations (what it cannot do)
+## Panels, Price-Panel Overlays & Visibility (`v1.1.0`)
 
-- **Per-bar numeric `ValueDataSeries` only — no orderbook / DOM / footprint tables:** DataBridge can **only** read indicators that attach numeric values to individual candles/bricks using ATAS's `ValueDataSeries` (for example: RSI, VZO, Moving Averages, MACD, VWAP lines, Fisher transforms, and custom numeric series — including hidden series). It is **currently of no use** for indicators or data that do not attach a value series to individual candles, including:
+- **Grouped price panel & `OwnScale` overlays:** Normal `"Chart"` indicators share one logical price panel (`isPricePanel: true`). On ATAS Classic, indicators overlaid on the price area with their own Y-axis scale (`OverlayOnPrice == true`, e.g. `OwnScale1`) stay in their own distinct panel group while also reporting `isPricePanel: true` so `is_price_panel: true` returns everything on the price area. If platform properties are partially or fully unavailable, `isPricePanel` is `null` and excluded from both `true` and `false` filters.
+- **Collection order, not guaranteed screen order:** `panelIndex` is 0-based `ChartData.Panels` collection order (with `"Chart"` grouped at first occurrence). `panelId` is a stable runtime identifier assigned for the life of the reader instance.
+- **Eye visibility (`visible`):** Reports `ChartObject.Visible` at discovery time. Unfiltered calls still return **all** attached indicators (including hidden ones). Passing `visible: true` filters by the eye toggle at discovery — note that an eye-ON indicator can still contain hidden numeric `ValueDataSeries` (e.g. custom `OnRender` indicators). Toggling the eye icon, collapsing a panel, or hiding a panel never invalidates `mappingRevision`.
+- **Revision authority:** `list_indicators` (filtered or unfiltered) and `resolve_indicator` compute `chart.revision` / `mappingRevision` over the full chart inventory. `list_panels` is a lightweight discovery call and issues no read-authorising revision.
+
+## Current Limitations (What It Cannot Do)
+
+- **Per-bar numeric `ValueDataSeries` only — no orderbook / DOM / footprint tables:** DataBridge can **only** read indicators that attach numeric values to individual candles/bricks using ATAS's `ValueDataSeries` (including hidden series). It is **not** usable for:
   - **Live orderbook / DOM / Level 2 market depth**
   - **Per-price-level footprint / cluster tables** (unless an indicator separately publishes a per-bar numeric summary series)
   - **Chart drawings, custom graphics, and range fills**
   - **Standalone ATAS widgets** (such as standalone Market Pressure or DOM Pressure windows)
   - Unsupported non-numeric series are reported explicitly as `unsupported-series-type`.
-- **Completed bars only:** The forming bar (`loadedBars - 1`) is always excluded. There is no intrabar alert/trigger stream and no order-execution capability.
+- **Zero vs uninitialized:** ATAS `ValueDataSeries` stores non-nullable `decimal` values, so an unwritten slot holds `0` rather than `null`. `showZeroValue` is display metadata only (not an initialization flag). Missing indices beyond `series.Count` return `status: "out-of-range", value: null`.
+- **Completed vs current snapshots:** Completed-bar reads verify two equal observational passes; `read_current_values` is a single provisional snapshot with structural/rollover checks (bar-close-only indicators may hold stale/`0` values while the bar forms, and live values are non-atomic across indicators during rapid ticks).
+- **No alerts, triggers, or trading:** There is no intrabar trigger stream and no order-execution capability.
 - **Loaded history & snapshot-only cache:** Saved history captures are immutable snapshots of what was loaded at capture time — they do not automatically update as new bars form, and reloading/restarting ATAS can shift bar indices.
-- **Observational values (repainting & warmup):** DataBridge returns whatever values each indicator currently stores. It cannot guarantee an indicator never repaints, and a stored `0` is not proof that an indicator has finished warming up.
 - **One running ATAS platform at a time:** Supported for either ATAS Classic or ATAS X running individually (not both simultaneously).
 
-## What counts as completed?
-
-The reader treats the newest bar in ATAS (`loadedBars - 1`) as forming and excludes it. The preceding bar becomes eligible when ATAS advances to a new bar.
-
-For example, while bar 101 is forming, the newest readable bar is 100. Once ATAS starts bar 102, bar 101 becomes eligible, subject to the chart and selected indicators being ready to read. Requesting the forming bar returns an error rather than substituting provisional data.
-
-For Renko and range charts, completion depends on the chart's construction rules, not a fixed waiting time. The recorded candle timestamp is not necessarily its completion time. A timestamp query also reads completed bars only; it cannot recover what an unfinished candle looked like at that instant.
-
-## Completed does not mean permanently unchanging
-
-The service returns the values currently stored by the attached indicators. An indicator may recalculate or repaint older values. History reloads and settings changes can also change them.
-
-A value read today from an old completed bar is not automatically evidence that the same value was visible at the original time. Agreement between repeated reads checks consistency at capture time; it does not prove that an indicator never repaints.
-
-## Switching between ATAS Classic and ATAS X
+## Switching Between ATAS Classic and ATAS X
 
 Finish any active history capture before closing the current platform. Open the other platform and a chart with **DataBridge Reader** attached. Ask your AI application to refresh the chart list and indicator list before reading.
 
-The same host discovers the new connection without restarting. Previous chart and indicator IDs must not be reused. An old bridge registration expires after about 20 seconds without its heartbeat. A capture cannot continue on a different platform's chart.
+The same host discovers the new connection without restarting. Previous chart, panel, and indicator IDs must not be reused. An old bridge registration expires after about 20 seconds without its heartbeat. A capture cannot continue on a different platform's chart.
 
-## Checking status & troubleshooting
+## Checking Status & Troubleshooting
 
 Run **Start Menu → DataBridge for ATAS → DataBridge for ATAS - Status & Setup Check** to see:
 - Whether `DataBridge.Host.exe` is running (version, PID, port, timeout)
@@ -83,18 +79,7 @@ Run **Start Menu → DataBridge for ATAS → DataBridge for ATAS - Status & Setu
 - Which charts are currently registered
 - The exact MCP configuration snippet to copy into your AI client (no token required)
 
-If the newest value seems old:
-- Check that you are reading the intended chart and that the **DataBridge Reader** indicator (**Indicators → Diagnostics → DataBridge Reader**) is added to it.
-- Let chart history and indicator calculations finish loading.
-- Confirm whether another bar has actually completed.
-- Distinguish a fresh live read (`read_completed_bars`) from a saved history dataset (`read_collected_bars`). Saved datasets do not update automatically.
-- After changing platform, chart configuration, or indicators, refresh discovery (`list_charts` → `list_indicators`) before reading again.
-
 Local logs are stored under `%LOCALAPPDATA%\DataBridge\ATAS\logs\`. Captured history datasets are stored under `%LOCALAPPDATA%\DataBridge\ATAS\history\`.
-
-## Planned future scope
-
-A planned future extension is on-demand snapshots of the forming candle's currently stored numeric values, explicitly labelled provisional with a capture timestamp. Continuous entry-trigger monitoring, signal delivery, and order execution remain outside scope.
 
 ## Uninstalling
 
