@@ -6,7 +6,6 @@ Ask your AI assistant about the charts you already use in **ATAS Classic** or **
 
 - **DataBridge Reader** reads completed candles and Renko bricks from your chart, along with the numeric values your indicators already store. One reader covers every panel on that chart.
 - **Your AI assistant** can list charts and indicators, look up a time range, or answer questions like “What was RSI(14) at the close of each of the last five bricks?”
-- **History capture** saves completed bars and indicator values on your PC. DataBridge reads the selected history twice and checks that both passes match, so you can analyse the saved copy after closing ATAS.
 
 DataBridge excludes the forming bar. It cannot read order book depth, footprint tables, drawings or standalone widgets. It cannot send alerts or place, change or cancel orders.
 
