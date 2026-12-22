@@ -111,8 +111,8 @@ internal static class ProxyAndInitTests
                         : new HashSet<string>(StringComparer.Ordinal);
                     return req.SetEquals(kv.Value);
                 });
-                check(toolArr.Length == 12 && originalsIntact && toolMap.ContainsKey("list_panels") && toolMap.ContainsKey("get_usage_guide"),
-                    "Proxy tools/list returns all 12 MCP tools with exact required-argument set equality on original 10 tools");
+                check(toolArr.Length == 13 && originalsIntact && toolMap.ContainsKey("list_panels") && toolMap.ContainsKey("get_usage_guide") && toolMap.ContainsKey("read_current_values"),
+                    "Proxy tools/list returns all 13 MCP tools with exact required-argument set equality on original 10 tools");
 
                 bool ValidateStep(JsonElement step, out string? error)
                 {
@@ -206,6 +206,12 @@ internal static class ProxyAndInitTests
                 var read = ToolData(await Rpc("tools/call", new { name = "read_completed_bars", arguments = new { chart_id = chartId, expected_revision = revision, start_index = 0, count = 3, indicator_ids = ids } }));
                 check(read.GetProperty("count").GetInt32() == 3, "Proxy read_completed_bars returns completed bars end-to-end");
 
+                var current = ToolData(await Rpc("tools/call", new { name = "read_current_values", arguments = new { chart_id = chartId, expected_revision = revision, indicator_ids = ids, include_last_completed = true } }));
+                check(current.GetProperty("barState").GetString() == "forming"
+                    && current.GetProperty("currentBar").GetProperty("isForming").GetBoolean() == true
+                    && current.GetProperty("lastCompleted").GetProperty("index").GetInt32() == 2,
+                    "Proxy read_current_values returns forming bar and verified lastCompleted end-to-end");
+
                 var collected = ToolData(await Rpc("tools/call", new { name = "collect_completed_history", arguments = new { chart_id = chartId, expected_revision = revision, indicator_ids = ids, page_size = 2 } }));
                 string datasetId = collected.GetProperty("datasetId").GetString()!;
                 JsonElement st = default;
@@ -265,9 +271,10 @@ internal static class ProxyAndInitTests
                 await proxyNoAtas.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new { jsonrpc = "2.0", id = 2, method = "tools/call", @params = new { name = "list_charts", arguments = new { } } }));
                 await proxyNoAtas.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new { jsonrpc = "2.0", id = 3, method = "tools/call", @params = new { name = "get_usage_guide", arguments = new { topic = "overview" } } }));
                 await proxyNoAtas.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new { jsonrpc = "2.0", id = 4, method = "tools/call", @params = new { name = "get_usage_guide", arguments = new { topic = "read_completed_bars" } } }));
+                await proxyNoAtas.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new { jsonrpc = "2.0", id = 5, method = "tools/call", @params = new { name = "get_usage_guide", arguments = new { topic = "read_current_values" } } }));
                 await proxyNoAtas.StandardInput.FlushAsync();
                 var resps = new Dictionary<int, JsonElement>();
-                while (resps.Count < 4)
+                while (resps.Count < 5)
                 {
                     var line = await proxyNoAtas.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(20));
                     if (line is null) throw new Exception("No-ATAS proxy exited unexpectedly. Stderr: " + await errNoAtas);
@@ -277,10 +284,12 @@ internal static class ProxyAndInitTests
                 var lcData = JsonDocument.Parse(resps[2].GetProperty("result").GetProperty("content")[0].GetProperty("text").GetString()!).RootElement;
                 var ovData = JsonDocument.Parse(resps[3].GetProperty("result").GetProperty("content")[0].GetProperty("text").GetString()!).RootElement;
                 var toolData = JsonDocument.Parse(resps[4].GetProperty("result").GetProperty("content")[0].GetProperty("text").GetString()!).RootElement;
+                var curToolData = JsonDocument.Parse(resps[5].GetProperty("result").GetProperty("content")[0].GetProperty("text").GetString()!).RootElement;
                 check(lcData.GetProperty("charts").GetArrayLength() == 0
                     && ovData.GetProperty("topic").GetString() == "overview" && ovData.GetProperty("version").GetString() == "1.1.0"
-                    && toolData.GetProperty("found").GetBoolean() == true && toolData.GetProperty("name").GetString() == "read_completed_bars",
-                    "Fresh isolated host with empty registry reports 0 charts and serves get_usage_guide overview + exact tool-name topic");
+                    && toolData.GetProperty("found").GetBoolean() == true && toolData.GetProperty("name").GetString() == "read_completed_bars"
+                    && curToolData.GetProperty("found").GetBoolean() == true && curToolData.GetProperty("name").GetString() == "read_current_values",
+                    "Fresh isolated host with empty registry reports 0 charts and serves get_usage_guide overview + exact tool-name topics");
             }
             finally
             {

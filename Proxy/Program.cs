@@ -83,7 +83,7 @@ internal static class Program
         var output = Console.Out;
         output.WriteLine("DataBridge for ATAS — Status & Setup Check");
         output.WriteLine("==========================================");
-        output.WriteLine("Data mode: Completed bars only (forming bar is excluded).");
+        output.WriteLine("Data mode: Completed-bar reads (forming bar excluded) plus explicit read_current_values for the forming bar.");
         output.WriteLine($".NET runtime: {Environment.Version}");
         output.WriteLine($"Proxy path:   {ResolveSelfPath()}");
         output.WriteLine($"Host path:    {ResolveHostPath()}");

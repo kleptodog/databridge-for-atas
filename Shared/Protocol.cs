@@ -11,7 +11,7 @@ public sealed record BridgeRequest(string Operation, string? ChartId = null, str
     string? TypeName = null, Dictionary<string, string>? Settings = null,
     string? Panel = null, string? SeriesId = null, string? Name = null,
     string? PanelId = null, int? PanelIndex = null, bool? IsPricePanel = null, bool? IncludeMembers = null,
-    bool? Visible = null);
+    bool? Visible = null, bool IncludeLastCompleted = false);
 public sealed record BridgeReply(bool Ok, object? Data = null, string? Error = null);
 public sealed record ChartListing(string ChartId, string Label, string Instrument, string TimeFrame,
     string Revision, int LoadedBars, int LastCompletedIndex, bool Loading, string ReaderVersion,
@@ -53,8 +53,9 @@ public static class Wire
     public const int MaxCells = 20000;
     public const string CapListPanels = "list_panels";
     public const string CapPanelFilters = "panel_filters";
+    public const string CapReadCurrentValues = "read_current_values";
     public const string PanelMembershipChangedMessage = "Panel membership changed during read; retry.";
-    public static readonly string[] ReaderCapabilities = [CapListPanels, CapPanelFilters];
+    public static readonly string[] ReaderCapabilities = [CapListPanels, CapPanelFilters, CapReadCurrentValues];
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     public static string RegistryDirectory => Environment.GetEnvironmentVariable("DATABRIDGE_ATAS_BRIDGE_REGISTRY")
         ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DataBridge", "ATAS", "bridges", "v1");

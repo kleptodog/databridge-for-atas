@@ -92,7 +92,7 @@ using (lease)
             collectionTimeoutMinutes: config.CollectionTimeoutMinutes));
         builder.Services.AddMcpServer(o =>
             {
-                o.ServerInstructions = "DataBridge for ATAS exposes completed-bar indicator reads and local frozen captures (forming bar excluded). Call get_usage_guide for compact workflows, exact parameters, tool-name topics, and pagination rules. For live reads, call list_indicators or resolve_indicator for chart.revision first; offline reads of frozen datasets use saved IDs with no live chart.";
+                o.ServerInstructions = "DataBridge for ATAS exposes completed-bar indicator reads (forming bar excluded), explicit read_current_values for the forming bar, and local frozen captures. Call get_usage_guide for compact workflows, exact parameters, tool-name topics, and pagination rules. For live reads, call list_indicators or resolve_indicator for chart.revision first; offline reads of frozen datasets use saved IDs with no live chart.";
             })
             .WithHttpTransport(o => o.SessionMode = HttpServerSessionMode.Stateless)
             .WithTools<IndicatorTools>();

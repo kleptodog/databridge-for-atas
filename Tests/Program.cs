@@ -113,6 +113,7 @@ await Reject(async () => { using var s = new MemoryStream(new byte[] { 255, 255,
 
 await MappingTests.Run(Check, Reject);
 await Phase1Tests.Run(Check, Reject, evidence);
+await Phase2Tests.Run(Check, Reject);
 await ChartMetadataTests.Run(Check, Reject);
 await BridgeTimeoutTests.Run(Check);
 await HistoryTests.Run(Check, Reject, evidence);

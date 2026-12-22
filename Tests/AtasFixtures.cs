@@ -36,7 +36,7 @@ namespace ATAS.Indicators
     public sealed class IndicatorDataProvider
     {
         public const string CandlesPanel = "Chart";
-        public required IChart ChartInfo { get; init; }
+        public required IChart ChartInfo { get; set; }
         public required List<Candle> Candles { get; init; }
         public void DoActionInGuiThread(Action action) => action();
     }

@@ -76,6 +76,14 @@ public static class UsageGuide
             "Keep passing returned nextIndex as start_index with unchanged bounds and expected_revision until nextIndex is null, even after an empty page. Completed bars only; forming bar excluded.",
             new { tool = "read_completed_bars_by_time", arguments = new { chart_id = "<chartId>", expected_revision = "<chart.revision>", from_time = "2026-11-25T12:00:00", to_time = "2026-11-25T12:00:00", indicator_ids = new[] { "<instanceId>" }, page_size = 100, start_index = 0 } }),
         new(
+            "read_current_values",
+            "read-only (live IPC)",
+            ["chart_id", "expected_revision", "indicator_ids"],
+            ["include_last_completed"],
+            "Read provisional currently stored values on the currently forming bar (loadedBars-1). Single-attempt, fast-fail within 250 ms, no hidden retries.",
+            "Returns barState='forming', currentBar.isForming=true, observationStartUtc/observationEndUtc. Zero is stored decimal string (never proof of init); missing/out-of-range values are never backfilled from lastCompleted. include_last_completed=true charges 2x total series against the 20000 cell cap, two-pass-verifies bar loadedBars-2, fails the whole call on disagreement, and returns lastCompleted=null with reason on a 1-bar chart. Requires DataBridge Reader 1.1.0+.",
+            new { tool = "read_current_values", arguments = new { chart_id = "<chartId>", expected_revision = "<chart.revision>", indicator_ids = new[] { "<instanceId>" }, include_last_completed = true } }),
+        new(
             "collect_completed_history",
             "local-write (background job)",
             ["chart_id", "expected_revision", "indicator_ids"],
@@ -172,6 +180,16 @@ public static class UsageGuide
         },
         new
         {
+            name = "read_forming_bar_with_optional_comparison",
+            description = "Use read_current_values ONLY when you explicitly want the currently forming bar (provisional, may be stale or close-only). Keep include_last_completed=false unless you need the verified previous completed bar (2x cell budget; fails whole call on disagreement). Never backfill missing/zero current values from lastCompleted. Completed-bar tools always exclude the forming bar.",
+            steps = new object[]
+            {
+                new { tool = "list_indicators", arguments = new { chart_id = "<chartId>", is_price_panel = true, visible = true } },
+                new { tool = "read_current_values", arguments = new { chart_id = "<chartId>", expected_revision = "<chart.revision>", indicator_ids = new[] { "<instanceId>" }, include_last_completed = true } }
+            }
+        },
+        new
+        {
             name = "collect_and_read_frozen_history",
             description = "Always pass explicit start_index and count (count = end_index - start_index + 1 from frozen chart.lastCompletedIndex). Poll get_history_collection until state is terminal, then read offline with read_collected_bars using saved IDs (no live chart required).",
             steps = new object[]
@@ -190,7 +208,8 @@ public static class UsageGuide
         new { issue = "Single-page 20000 series-cell limit vs 10000000 capture limit", fix = "Per-page cap (20000) charges ALL selected series (including unsupported types) x count; reduce page_size to floor(20000 / totalSeries) or split into batches <= 64 IDs. Capture total cap (10000000) cannot be bypassed with smaller page_size; select fewer bars or indicators." },
         new { issue = "resolve_indicator requires type_name or name", fix = "chart_id alone (or panel filters alone) is rejected by resolve_indicator. Use list_indicators for panel/group selection." },
         new { issue = "Panel membership changed during read; retry.", fix = "An indicator moved or appeared under two panels during capture. Retry the call (HistoryCollector retries this automatically as transient)." },
-        new { issue = "Reader does not support list_panels or panel/visibility filters (v1.0.1)", fix = "Mixed-version safety refuses to return an unfiltered chart when panel_id, panel_index, is_price_panel, or visible is requested against an older reader. Update DataBridge Reader to 1.1.0+ and restart ATAS." },
+        new { issue = "Reader does not support list_panels, read_current_values, or panel/visibility filters (v1.0.1)", fix = "Mixed-version safety refuses to return an unfiltered chart or silently fall back when list_panels, read_current_values, panel_id, panel_index, is_price_panel, or visible is requested against an older reader. Update DataBridge Reader to 1.1.0+ and restart ATAS." },
+        new { issue = "read_current_values bar rollover / no loaded bars", fix = "On a 0-bar chart there is no bar to read. If a new bar forms or bar count/generation/bar identity changes mid-call, read_current_values fails fast with no hidden retry; retry the call (re-list first if the revision changed, such as 1-bar -> 2-bar first close)." },
         new { issue = "isPricePanel is null", fix = "Three-valued OR of IPanel.IsChart | IPanel.OverlayOnPrice yields null when both are unavailable or one is unavailable and the other is false. It is never inferred from index 0. Items with isPricePanel=null are excluded from both is_price_panel=true and is_price_panel=false filters. OwnScale* overlays with OverlayOnPrice=true report isPricePanel=true while retaining their own panelId and label." },
         new { issue = "Stale or unknown panel_id returns empty scope", fix = "Filtering by an unmatched panel_id never falls back to all panels. Call list_panels again to refresh current panel IDs." },
         new { issue = "Zero values and showZeroValue", fix = "Zero is returned as the exact decimal string \"0\" and is not proof of initialization. showZeroValue on SeriesListing is display metadata only (null for non-numeric series)." },
@@ -225,8 +244,8 @@ public static class UsageGuide
                 topic = "overview",
                 found = true,
                 version = AppConfig.ServiceVersion,
-                dataMode = "Completed bars only (forming bar is excluded). Stored ValueDataSeries decimals are returned as exact strings; observational two-pass consistency, not an atomic calculation snapshot.",
-                workflowSummary = "Live reads: 1) list_charts -> 2) list_panels (optional compact layout, no revision) -> 3) list_indicators or resolve_indicator (authoritative chart.revision) -> 4) read_completed_bars / read_completed_bars_by_time / collect_completed_history (explicit start_index + count). Offline datasets: list_history_collections / get_history_collection / read_collected_bars (saved IDs, no live chart).",
+                dataMode = "Completed-bar reads exclude the forming bar. Explicit read_current_values returns provisional currently stored values on the forming bar (loadedBars-1) with optional two-pass-verified lastCompleted. Stored ValueDataSeries decimals are exact strings; observational consistency, not an atomic calculation snapshot.",
+                workflowSummary = "Live reads: 1) list_charts -> 2) list_panels (optional compact layout, no revision) -> 3) list_indicators or resolve_indicator (authoritative chart.revision) -> 4) read_completed_bars / read_completed_bars_by_time / read_current_values (forming bar) / collect_completed_history (explicit start_index + count). Offline datasets: list_history_collections / get_history_collection / read_collected_bars (saved IDs, no live chart).",
                 panelNote = "panelIndex is 0-based ChartData.Panels collection order with IsChart==true wrappers grouped at first occurrence (visual screen order not verified live). isPricePanel uses three-valued OR of IPanel.IsChart | IPanel.OverlayOnPrice (either true -> true; both false -> false; partial/unavailable -> null). OwnScale* overlays retain distinct panelId/label with isPricePanel=true. 'Currently visible' means ChartObject.Visible (eye state) at discovery; eye-on includes hidden series and does not guarantee an on-screen plot.",
                 availableTopics = Topics,
                 tools = ToolDocs.Select(t => t.Name).ToArray(),

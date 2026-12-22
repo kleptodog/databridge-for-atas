@@ -43,6 +43,8 @@ public sealed class BridgeClient
                 string error = result.GetProperty("error").GetString() ?? "Reader failed.";
                 if (request.Operation == "list_panels" && error == "Unknown read-only operation.")
                     throw new BridgeException("This chart's DataBridge Reader does not support list_panels (likely v1.0.1). Update DataBridge Reader to 1.1.0+ and restart ATAS.");
+                if (request.Operation == "read_current_values" && error == "Unknown read-only operation.")
+                    throw new BridgeException("This chart's DataBridge Reader does not support read_current_values (likely v1.0.1). Update DataBridge Reader to 1.1.0+ and restart ATAS.");
                 throw new BridgeException(error);
             }
             var data = result.GetProperty("data").Clone();

@@ -118,20 +118,39 @@ public sealed class DataBridgeReader : Indicator, IChartReader
         return new(index, c.Time.ToString("O", CultureInfo.InvariantCulture), c.Time.Kind.ToString(),
             Number(c.Open), Number(c.High), Number(c.Low), Number(c.Close));
     }
-    private string Revision(Action? budget = null, ChartMetadata? metadata = null)
+    private string FirstBarIdentity(int loadedBars)
+    {
+        if (loadedBars <= 0) return "empty";
+        var c = GetCandle(0);
+        if (loadedBars == 1)
+        {
+            // While bar 0 is still forming, omit OHLC so live ticks do not invalidate
+            // expected_revision. Once CurrentBar >= 2, switch to full Candle(0) so the
+            // first bar close forces fresh discovery.
+            return System.Text.Json.JsonSerializer.Serialize(new
+            {
+                index = 0,
+                time = c.Time.ToString("O", CultureInfo.InvariantCulture),
+                timeKind = c.Time.Kind.ToString()
+            }, Wire.Json);
+        }
+        return System.Text.Json.JsonSerializer.Serialize(Candle(0), Wire.Json);
+    }
+    private string Revision(Action? budget = null, ChartMetadata? metadata = null, int? loadedBarsOverride = null)
     {
         metadata ??= ChartMetadataCapture.Capture(ChartInfo, InstrumentInfo, budget ?? (() => { }));
-        string first = CurrentBar > 0 ? System.Text.Json.JsonSerializer.Serialize(Candle(0), Wire.Json) : "empty";
+        int count = loadedBarsOverride ?? CurrentBar;
+        string first = FirstBarIdentity(count);
         string key = $"{ReaderId}|{Interlocked.Read(ref _generation)}|{InstrumentInfo?.Instrument}|{ChartInfo?.TimeFrame}|{metadata.ConfigurationHash}|{first}";
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)));
     }
-    private ChartListing Chart(Action budget)
+    private ChartListing Chart(Action budget, int loadedBars)
     {
         var metadata = ChartMetadataCapture.Capture(ChartInfo, InstrumentInfo, budget);
-        var first = CurrentBar > 0 ? Candle(0) : null;
-        var last = CurrentBar > 1 ? Candle(CurrentBar - 2) : null;
+        var first = loadedBars > 0 ? Candle(0) : null;
+        var last = loadedBars > 1 ? Candle(loadedBars - 2) : null;
         return new(_chartId, ChartLabel, InstrumentInfo?.Instrument ?? "", ChartInfo?.TimeFrame ?? "",
-            Revision(budget, metadata), CurrentBar, CurrentBar - 2,
+            Revision(budget, metadata, loadedBars), loadedBars, loadedBars - 2,
             _recalculating || IsLoading || ChartInfo == null, ReaderVersion, metadata,
             new(first?.Time, last?.Time, first?.TimeKind), Wire.ReaderCapabilities);
     }
@@ -437,11 +456,15 @@ public sealed class DataBridgeReader : Indicator, IChartReader
             };
         }
 
-        var chart = Chart(CheckBudget);
+        string observationStartUtc = DateTime.UtcNow.ToString("O");
+        int loadedBars = CurrentBar;
+        long startGen = Interlocked.Read(ref _generation);
+        var chart = Chart(CheckBudget, loadedBars);
         string chartRevision = chart.Revision;
         if (request.Operation == "list_charts") return chart;
         if (chart.Loading) throw new BridgeException("Chart loading or recalculating. Retry when ready.");
         var chartInfo = ChartInfo ?? throw new BridgeException("Chart detached.");
+        string firstBarIdentity = loadedBars > 0 ? FirstBarIdentity(loadedBars) : "empty";
         var rawPanels = ChartIndicatorAccess.GetChartPanels(chartInfo);
         var logicalPanels = BuildLogicalPanels(rawPanels);
         var layoutKeys = BuildLayoutKeys(logicalPanels);
@@ -486,6 +509,115 @@ public sealed class DataBridgeReader : Indicator, IChartReader
                 status = matches.Length == 0 ? "not-found" : matches.Length == 1 ? "unique" : "ambiguous",
                 matches, instructions = "Use returned chart.revision for reads. Never pick the first ambiguous match; refine by panel/panel_id/panel_index/is_price_panel/visible/settings or choose an explicit instance ID. Public scalar settings do not cover hidden or nested state." };
         }
+        if (request.Operation == "read_current_values")
+        {
+            if (string.IsNullOrWhiteSpace(request.ExpectedRevision) || request.ExpectedRevision != chart.Revision)
+                throw new BridgeException("Chart or mapping revision changed (an indicator may have been removed or replaced, added, moved or reconfigured, or the first bar closed). Call list_indicators or resolve_indicator again.");
+            if (loadedBars <= 0)
+                throw new BridgeException("Chart has no loaded bars yet. Wait for market data and retry.");
+            if (request.IndicatorIds is not { Length: > 0 and <= 64 })
+                throw new BridgeException("Choose between 1 and 64 existing indicator instance IDs from list_indicators.");
+            var curRequested = new HashSet<string>(request.IndicatorIds, StringComparer.Ordinal);
+            if (curRequested.Count != request.IndicatorIds.Length) throw new BridgeException("Duplicate indicator IDs in request.");
+            var curSelected = all.Where(x => curRequested.Contains(x.InstanceId)).ToArray();
+            if (curSelected.Length != curRequested.Count) throw new BridgeException("An indicator was removed or replaced. Call list_indicators again.");
+            bool wantCompleted = request.IncludeLastCompleted && loadedBars >= 2;
+            int rowFactor = wantCompleted ? 2 : 1;
+            int curTotalSeries = curSelected.Sum(t => t.Series.Length);
+            long curRequestedCells = (long)curTotalSeries * rowFactor;
+            if (curRequestedCells > Wire.MaxCells)
+            {
+                throw new BridgeException(
+                    $"Current-values request exceeds the {Wire.MaxCells} series-cell page limit: " +
+                    $"{rowFactor} row(s) x {curSelected.Length} indicator IDs ({curTotalSeries} total series) = {curRequestedCells} cells. " +
+                    (wantCompleted
+                        ? "Split indicators into smaller batches or set include_last_completed=false."
+                        : $"Split indicators into smaller batches (<= {Wire.MaxCells} total series per call)."));
+            }
+            if (curSelected.Any(x => x.Indicator.IsLoading || x.Indicator.IsDisposed))
+                throw new BridgeException("A selected indicator is loading or disposed. Retry after calculation settles.");
+
+            int currentIdx = loadedBars - 1;
+            int lastCompletedIdx = loadedBars - 2;
+            CandleRow? completedBar = null;
+            IndicatorValues[]? completedValues = null;
+            if (wantCompleted)
+            {
+                CheckBudget();
+                completedBar = Candle(lastCompletedIdx);
+                completedValues = ReadValues(curSelected, [completedBar], CheckBudget);
+            }
+            CheckBudget();
+            var rawCurrentCandle = GetCandle(currentIdx);
+            DateTime currentBarTime = rawCurrentCandle.Time;
+            DateTimeKind currentBarTimeKind = rawCurrentCandle.Time.Kind;
+            var currentCandle = new CandleRow(currentIdx,
+                currentBarTime.ToString("O", CultureInfo.InvariantCulture),
+                currentBarTimeKind.ToString(),
+                Number(rawCurrentCandle.Open), Number(rawCurrentCandle.High),
+                Number(rawCurrentCandle.Low), Number(rawCurrentCandle.Close));
+            var currentValues = ReadValues(curSelected, [currentCandle], CheckBudget);
+
+            CheckStructureUnchanged(curSelected, CheckBudget);
+            if (!ReferenceEquals(chartInfo, ChartInfo) || IsLoading || _recalculating || _disposed)
+                throw new BridgeException("Chart detached, loading, or disposed during read; retry.");
+            if (Interlocked.Read(ref _generation) != startGen)
+                throw new BridgeException("Chart reloaded or recalculated during read; retry.");
+            if (CurrentBar != loadedBars)
+                throw new BridgeException("A new bar formed or chart bar count changed during the read; retry.");
+            if (wantCompleted)
+                CheckValuesUnchanged(curSelected, [completedBar!], completedValues!, CheckBudget);
+            CheckMapping();
+
+            // Final observation window verification (single-attempt, fast-fail; no hidden retries).
+            if (!ReferenceEquals(chartInfo, ChartInfo) || IsLoading || _recalculating || _disposed)
+                throw new BridgeException("Chart detached, loading, or disposed during read; retry.");
+            if (Interlocked.Read(ref _generation) != startGen)
+                throw new BridgeException("Chart reloaded or recalculated during read; retry.");
+            if (CurrentBar != loadedBars)
+                throw new BridgeException("A new bar formed or chart bar count changed during the read; retry.");
+            if (chartRevision != Revision(CheckBudget))
+                throw new BridgeException("Chart revision changed during read; retry.");
+            var afterCurrent = GetCandle(currentIdx);
+            if (afterCurrent.Time != currentBarTime || afterCurrent.Time.Kind != currentBarTimeKind
+                || FirstBarIdentity(loadedBars) != firstBarIdentity)
+                throw new BridgeException("Observable bar identity changed during read (possible reload at equal count); retry.");
+            CheckBudget();
+
+            string observationEndUtc = DateTime.UtcNow.ToString("O");
+            _status = $"Read forming bar {currentIdx} at {DateTime.UtcNow:HH:mm:ss} UTC.";
+            return new
+            {
+                chart,
+                mappingRevision,
+                observationStartUtc,
+                observationEndUtc,
+                capturedUtc = observationEndUtc,
+                barState = "forming",
+                loadedBars,
+                currentBar = new
+                {
+                    index = currentCandle.Index,
+                    time = currentCandle.Time,
+                    timeKind = currentCandle.TimeKind,
+                    open = currentCandle.Open,
+                    high = currentCandle.High,
+                    low = currentCandle.Low,
+                    close = currentCandle.Close,
+                    isForming = true
+                },
+                indicators = currentValues,
+                lastCompleted = wantCompleted
+                    ? new { index = completedBar!.Index, bar = completedBar, indicators = completedValues! }
+                    : null,
+                lastCompletedUnavailableReason = request.IncludeLastCompleted && !wantCompleted
+                    ? "Only 1 bar is loaded on this chart; no completed bar exists yet."
+                    : null,
+                consistency = "Single-attempt provisional read of the currently forming bar (index loadedBars-1) with structural, mapping, generation, bar-count, and observable-time verification; no hidden retries. Optional lastCompleted row verified via two equal observational reads; entire combined call fails on disagreement. Not an atomic snapshot. Residual platform uncertainty: ATAS exposes no immutable per-bar object ID, so a same-count in-place replacement with identical bar-0/current timestamps, unchanged generation, and identical references cannot be ruled out.",
+                valueSemantics = "Provisional currently stored ValueDataSeries decimals on the forming bar (may be stale or updated only at bar close by close-only indicators). Zero is a stored decimal string, not proof of initialization; missing/out-of-range values are never backfilled from lastCompleted. showZeroValue on SeriesListing is display metadata only. Multiple read_current_values calls are separate observations. Candle time kind is preserved; Unspecified is not assumed UTC."
+            };
+        }
+
         bool byTime = request.Operation == "read_completed_bars_by_time";
         if (!byTime && request.Operation != "read_completed_bars") throw new BridgeException("Unknown operation.");
         if (string.IsNullOrWhiteSpace(request.ExpectedRevision) || request.ExpectedRevision != chart.Revision)
@@ -576,7 +708,19 @@ public sealed class DataBridgeReader : Indicator, IChartReader
                 return new SeriesValues(n, s.Id, s.Name, s.GetType().FullName ?? "", values);
             }).ToArray())).ToArray();
     }
-    private void CheckUnchanged(Target[] targets, CandleRow[] bars, IndicatorValues[] values, Action check)
+    private static void CheckStructureUnchanged(Target[] targets, Action check)
+    {
+        for (int i = 0; i < targets.Length; i++)
+        {
+            check();
+            var t = targets[i];
+            if (t.Indicator.IsLoading || t.Indicator.IsDisposed) throw new BridgeException("Indicator changed during read. Retry.");
+            var series = t.Indicator.DataSeries.ToArray();
+            if (series.Length != t.Series.Length || !series.Zip(t.Series).All(p => ReferenceEquals(p.First, p.Second)))
+                throw new BridgeException("Indicator series were replaced. Retry with a fresh listing.");
+        }
+    }
+    private void CheckValuesUnchanged(Target[] targets, CandleRow[] bars, IndicatorValues[] values, Action check)
     {
         for (int b = 0; b < bars.Length; b++)
         {
@@ -587,17 +731,18 @@ public sealed class DataBridgeReader : Indicator, IChartReader
         {
             check();
             var t = targets[i];
-            if (t.Indicator.IsLoading || t.Indicator.IsDisposed) throw new BridgeException("Indicator changed during read. Retry.");
-            var series = t.Indicator.DataSeries.ToArray();
-            if (series.Length != t.Series.Length || !series.Zip(t.Series).All(p => ReferenceEquals(p.First, p.Second)))
-                throw new BridgeException("Indicator series were replaced. Retry with a fresh listing.");
-            for (int s = 0; s < series.Length; s++)
+            for (int s = 0; s < t.Series.Length; s++)
                 for (int b = 0; b < bars.Length; b++)
                 {
                     if (b % 32 == 0) check();
-                    if (Read(series[s], bars[b].Index) != values[i].Series[s].Values[b])
+                    if (Read(t.Series[s], bars[b].Index) != values[i].Series[s].Values[b])
                         throw new BridgeException("Indicator values changed between reads. Retry after calculation settles.");
                 }
         }
+    }
+    private void CheckUnchanged(Target[] targets, CandleRow[] bars, IndicatorValues[] values, Action check)
+    {
+        CheckStructureUnchanged(targets, check);
+        CheckValuesUnchanged(targets, bars, values, check);
     }
 }

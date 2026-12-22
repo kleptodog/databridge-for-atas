@@ -74,13 +74,13 @@ internal static class SharedHostTests
             var init = await Rpc(a, "initialize", new { protocolVersion = "2025-11-25", capabilities = new { }, clientInfo = new { name = "client-a", version = "1" } });
             check(init.TryGetProperty("result", out _), "Shared HTTP initialize compatibility");
             var tls = await Task.WhenAll(Rpc(a, "tools/list", new { }), Rpc(b, "tools/list", new { }));
-            check(tls.All(x => x.GetProperty("result").GetProperty("tools").GetArrayLength() == 12), "Two clients share same twelve tool contracts");
+            check(tls.All(x => x.GetProperty("result").GetProperty("tools").GetArrayLength() == 13), "Two clients share same thirteen tool contracts");
             var toolNames = tls[0].GetProperty("result").GetProperty("tools").EnumerateArray().Select(t => t.GetProperty("name").GetString()).ToHashSet();
             check(toolNames.Contains("read_completed_bars") && toolNames.Contains("read_completed_bars_by_time") && toolNames.Contains("read_collected_bars")
-                && toolNames.Contains("list_panels") && toolNames.Contains("get_usage_guide"),
-                "Tool catalog includes generalized *_bars names plus list_panels and get_usage_guide");
-            check(tls[0].GetProperty("result").GetProperty("tools").EnumerateArray().Count(t => t.GetProperty("annotations").GetProperty("readOnlyHint").GetBoolean()) == 10,
-                "Ten tools declare read-only; collect/cancel declare local writes");
+                && toolNames.Contains("list_panels") && toolNames.Contains("get_usage_guide") && toolNames.Contains("read_current_values"),
+                "Tool catalog includes generalized *_bars names plus list_panels, get_usage_guide, and read_current_values");
+            check(tls[0].GetProperty("result").GetProperty("tools").EnumerateArray().Count(t => t.GetProperty("annotations").GetProperty("readOnlyHint").GetBoolean()) == 11,
+                "Eleven tools declare read-only; collect/cancel declare local writes");
             var read = Data(await Rpc(b, "tools/call", new { name = "read_completed_bars", arguments = new { chart_id = chart, expected_revision = revision, start_index = 0, count = 3, indicator_ids = ids } }));
             check(read.GetProperty("bars").GetArrayLength() == 3, "Shared HTTP reads production fixture reader");
             check(read.GetProperty("indicators")[0].GetProperty("series")[0].GetProperty("values")[1].GetProperty("value").GetString() == "71.444858105774628672998112857", "HTTP retains exact decimal values");
