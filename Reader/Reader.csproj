@@ -2,7 +2,6 @@
   <PropertyGroup>
     <UseWPF>true</UseWPF>
     <AssemblyName>DataBridge.AtasReader</AssemblyName>
-    <Version>1.0.0</Version>
     <AtasDir Condition="'$(AtasDir)' == ''">C:\Program Files (x86)\ATAS Platform</AtasDir>
   </PropertyGroup>
   <ItemGroup>

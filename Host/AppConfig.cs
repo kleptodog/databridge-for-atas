@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Sockets;
+using System.Reflection;
 using System.Security.AccessControl;
 using System.Security.Cryptography;
 using System.Security.Principal;
@@ -14,7 +15,9 @@ public sealed record DataBridgeConfig(int Port, string Token, string HistoryRoot
 public static class AppConfig
 {
     public const string ServiceName = "DataBridge.Atas.Host";
-    public const string ServiceVersion = "1.0.0";
+    public static readonly string ServiceVersion =
+        typeof(AppConfig).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+        ?? "1.0.1";
     public const string ConfigEnvVar = "DATABRIDGE_ATAS_CONFIG";
     public const int DefaultPortStart = 4825;
     public const int DefaultPortEnd = 4899;

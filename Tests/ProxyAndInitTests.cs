@@ -127,7 +127,7 @@ internal static class ProxyAndInitTests
             // 4. --check reports healthy service and connected chart without leaking token.
             var chk = await RunExe(proxyExe, "--check");
             check(chk.ExitCode == 0
-                && chk.StdOut.Contains("RUNNING (v1.0.0")
+                && chk.StdOut.Contains("RUNNING (v1.0.1")
                 && chk.StdOut.Contains("Fixture A")
                 && !chk.StdOut.Contains(token1)
                 && !chk.StdErr.Contains(token1),

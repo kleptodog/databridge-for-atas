@@ -3,7 +3,6 @@
     <TargetFramework>net10.0</TargetFramework>
     <UseWPF>false</UseWPF>
     <AssemblyName>DataBridge.AtasReaderX</AssemblyName>
-    <Version>1.0.0</Version>
     <AtasDir Condition="'$(AtasDir)' == ''">C:\Program Files\ATAS X</AtasDir>
     <DefineConstants>$(DefineConstants);CROSS_PLATFORM</DefineConstants>
   </PropertyGroup>

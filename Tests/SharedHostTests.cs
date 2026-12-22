@@ -60,9 +60,9 @@ internal static class SharedHostTests
             {
                 var health = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
                 check(health.GetProperty("service").GetString() == "DataBridge.Atas.Host"
-                    && health.GetProperty("version").GetString() == "1.0.0"
+                    && health.GetProperty("version").GetString() == "1.0.1"
                     && health.GetProperty("collectionTimeoutMinutes").GetInt32() == 120,
-                    "DataBridge.Host exposes branded service identity, version 1.0.0 and configured timeout");
+                    "DataBridge.Host exposes branded service identity, version 1.0.1 and configured timeout");
             }
             using (var r = await none.GetAsync("/health")) check(r.StatusCode == HttpStatusCode.Unauthorized, "Shared HTTP rejects missing token");
             none.DefaultRequestHeaders.Authorization = new("Bearer", "wrong");

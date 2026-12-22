@@ -44,6 +44,7 @@ async Task<JsonElement> Read(BridgeRequest req) => Json(await reader.ExecuteAsyn
 var list = await Read(new("list_indicators"));
 var items = list.GetProperty("indicators").EnumerateArray().ToArray();
 Check(items.Length == 2, "Existing instances across panels; reader excluded");
+Check(list.GetProperty("chart").GetProperty("readerVersion").GetString() == "1.0.1", "DataBridgeReader reports version 1.0.1");
 string[] ids = items.Select(x => x.GetProperty("instanceId").GetString()!).ToArray();
 Check(ids[0] != ids[1], "Same-name indicators have distinct identity");
 string revision = list.GetProperty("chart").GetProperty("revision").GetString()!;

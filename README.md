@@ -11,7 +11,7 @@ A free, open-source, read-only local MCP service that gives compatible AI applic
 
 - **Reads existing indicators directly** — open your chart's **Indicators** window and add the **DataBridge Reader** indicator (**Indicators → Diagnostics → DataBridge Reader**) once per chart; it covers all panels on that chart with no visible plot and does not recreate, clone, or modify your attached indicators.
 - **ATAS Classic & ATAS X** — separate builds (`DataBridge.AtasReader.dll` / `DataBridge.AtasReaderX.dll`) sharing one local background host (one running platform at a time).
-- **Localhost-only & private** — communicates over same-user Windows named pipes and an authenticated loopback HTTP endpoint (`127.0.0.1`). No cloud relay, no telemetry, no account/credential traversal.
+- **Local transport (read the privacy note carefully):** Uses same-user Windows named pipes and an authenticated loopback HTTP endpoint (`127.0.0.1`) with no cloud relay or telemetry inside DataBridge, and no account/credential traversal. **Your connected AI application may send requested tool results to a cloud provider for processing** — check its privacy settings and your data provider's terms before sharing chart data.
 - **Pure `.NET 10` (no Python, Node, or `.NET` SDK required)** — includes a persistent background host (`DataBridge.Host.exe`) and a lightweight stdio MCP proxy (`DataBridge.McpProxy.exe`).
 - **10 MCP tools:**
   - Discovery & resolution: `list_charts`, `list_indicators`, `resolve_indicator`
@@ -29,17 +29,25 @@ No `.NET` SDK, Python, or Node.js is required to use the installer.
 
 ## Quick Start
 
-1. Download `DataBridge-for-ATAS-Setup-1.0.0.exe` and verify its SHA-256 checksum against `SHA256SUMS.txt` from the GitHub Release.
+1. Download `DataBridge-for-ATAS-Setup-1.0.1.exe` (or the `DataBridge-for-ATAS-1.0.1-public-beta.zip` bundle) and verify its SHA-256 checksum against `SHA256SUMS.txt` using PowerShell:
+   ```powershell
+   Get-FileHash .\DataBridge-for-ATAS-Setup-1.0.1.exe -Algorithm SHA256
+   ```
+   *(The Windows installer is currently unsigned, so Windows SmartScreen may show an unrecognized-app prompt; verify the checksum before running.)*
 2. Close ATAS and run the installer (per-user install, no admin required for the app itself).
-3. Open ATAS Classic or ATAS X, load a chart, open the chart's **Indicators** window, and add the **DataBridge Reader** indicator (**Indicators → Diagnostics → DataBridge Reader**) once to each chart you want accessible. This indicator is what registers the chart with the DataBridge service — without it attached, a chart will not be registered or visible.
+3. Open ATAS Classic or ATAS X, load a chart, open the chart's **Indicators** window, and add the **DataBridge Reader** indicator (**Indicators → Diagnostics → DataBridge Reader**) once to each chart you want accessible. This indicator is what registers the chart with the DataBridge service — without it attached, a chart will not be registered or visible. *(One reader covers all panels on that chart, including hidden numeric series and exposed public scalar indicator settings.)*
 4. Connect your AI client using [docs/CONNECTION_GUIDE.md](docs/CONNECTION_GUIDE.md) (no token needs to be copied into client configs).
 5. Run **Start Menu → DataBridge for ATAS → Status & Setup Check** to confirm the host is running and your chart is visible.
 
+> **Privacy notice:** DataBridge runs locally and passes the chart data you request to your connected AI application. DataBridge itself has no cloud relay or telemetry. Your AI application may send tool results to a cloud provider for processing. Check its privacy settings and your data provider's terms before sharing chart data. Saved history captures under `%LOCALAPPDATA%\DataBridge\ATAS\history\` remain available after ATAS closes. Never share `%LOCALAPPDATA%\DataBridge\ATAS\config.json`, access tokens, credentials, account numbers, or full chart exports.
+
 ### Documentation
 
-- [User Guide](docs/USER_GUIDE.md) — completed-bar semantics, platform switching, repainting caveats, troubleshooting, uninstall.
-- [Connection Guide](docs/CONNECTION_GUIDE.md) — copy-paste MCP config snippets for Claude Desktop, Cursor, Antigravity, Kimi Code, and Codex.
+- [User Guide](docs/USER_GUIDE.md) — completed-bar semantics, privacy scope, platform switching, repainting caveats, troubleshooting, uninstall.
+- [Connection Guide](docs/CONNECTION_GUIDE.md) — copy-paste setup prompt and privacy notice before first chart data read.
 - [First Verification Checklist](docs/PILOT_CHECKLIST.md) — step-by-step checks for verifying completed readings and forming-bar rejection.
+- [Compatibility Matrix](docs/COMPATIBILITY.md) — exact ATAS builds, automated vs live test status, and untested combinations.
+- [v1.0.1 Public Beta Release Notes](docs/RELEASE_NOTES_v1.0.1.md) — changes, limits, signing status, and checksum verification.
 
 ## Building from Source
 
@@ -47,19 +55,20 @@ ATAS's proprietary assemblies (`ATAS.Indicators.dll`, `Utils.Common.dll`, `OFT.R
 
 Requirements:
 - `.NET 10 SDK`
-- Local installation of ATAS Classic (`C:\Program Files (x86)\ATAS Platform`) and/or ATAS X (`C:\Program Files\ATAS X`)
-- Optional: [Inno Setup 6](https://jrsoftware.org/isinfo.php) to compile `dist\DataBridge-for-ATAS-Setup-1.0.0.exe`
+- **Both** ATAS Classic (`C:\Program Files (x86)\ATAS Platform`) **and** ATAS X (`C:\Program Files\ATAS X`) to run the full release script (`build-release.ps1` builds **both** `Reader` and `ReaderX`). *End users installing the release only need their chosen platform, and developers building a single reader project directly (`dotnet build Reader\Reader.csproj` or `dotnet build ReaderX\ReaderX.csproj`) only need that platform.*
+- [Inno Setup 6](https://jrsoftware.org/isinfo.php) to compile `dist\DataBridge-for-ATAS-Setup-1.0.1.exe` (the full release build requires `ISCC.exe` so a stale installer can never be packaged).
 
 ```powershell
-# Run full build, automated test suite, framework-dependent staging, and (if installed) Inno Setup compile:
+# Run full build, automated test suite, framework-dependent staging, Inno Setup compile,
+# source/beta ZIP packaging, and automated privacy scan:
 powershell -NoProfile -ExecutionPolicy Bypass -File .\build-release.ps1
 
-# Override non-default ATAS paths if needed:
+# Build a single reader project when only one ATAS edition is installed:
 dotnet build Reader\Reader.csproj -c Release -p:AtasDir="D:\ATAS Platform"
 dotnet build ReaderX\ReaderX.csproj -c Release -p:AtasDir="D:\ATAS X"
 ```
 
-Outputs are staged framework-dependent (`--no-self-contained -r win-x64`) into `dist\stage\`, with SHA-256 checksums written to `dist\SHA256SUMS.txt`.
+Outputs are staged framework-dependent (`--no-self-contained -r win-x64`) into `dist\stage\`, with Release symbols excluded and source paths mapped to a neutral prefix. Recipient files, the matching GPL source archive, public-beta ZIP, and SHA-256 checksums are written under `dist\`.
 
 ## Disclaimer
 

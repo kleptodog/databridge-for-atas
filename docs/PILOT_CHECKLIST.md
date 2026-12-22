@@ -16,11 +16,11 @@ Follow these six parts in order. Total time is usually about 10 minutes.
 
 ## Part 2 — Install & Verify Locally
 
-- [ ] Run `DataBridge-for-ATAS-Setup-1.0.0.exe`.
+- [ ] Run `DataBridge-for-ATAS-Setup-1.0.1.exe`.
   - If prompted for **Microsoft ASP.NET Core Runtime 10 (Windows x64)**, click **Download from Microsoft**, install it, then click **Re-check**.
   - No `.NET` SDK, Python, or Node.js is required.
 - [ ] Leave the finish-screen options ticked (or open **Start Menu → DataBridge for ATAS → DataBridge for ATAS - Status & Setup Check** afterwards) and confirm:
-  - `Service:` reports **`RUNNING (v1.0.0 ...)`**
+  - `Service:` reports **`RUNNING (v1.0.1 ...)`**
   - Your ATAS edition's indicator DLL (`DataBridge Reader` for **ATAS Classic** or **ATAS X**) reports **`Installed`**
 
 ---
@@ -29,7 +29,7 @@ Follow these six parts in order. Total time is usually about 10 minutes.
 
 - [ ] Open **one** ATAS platform (Classic or X).
 - [ ] Load a quiet chart (or a longer timeframe) with a simple numeric indicator such as `RSI(14)` so you have time to compare values.
-- [ ] Open the chart's **Indicators** window and add the **DataBridge Reader** indicator (**Indicators → Diagnostics → DataBridge Reader**) once to that chart. **This indicator is what registers the chart with the DataBridge service** — without it attached, the chart will not be registered or visible. It has no visible plot, and one instance covers all panels on that chart.
+- [ ] Open the chart's **Indicators** window and add the **DataBridge Reader** indicator (**Indicators → Diagnostics → DataBridge Reader**) once to that chart. **This indicator is what registers the chart with the DataBridge service** — without it attached, the chart will not be registered or visible. It has no visible plot, and one instance covers **all panels** on that chart (including **hidden numeric series** and **exposed public scalar indicator settings**).
 - [ ] Re-run **Start Menu → DataBridge for ATAS → DataBridge for ATAS - Status & Setup Check** and confirm your chart now appears under **Connected ATAS charts**.
 
 ---
@@ -45,6 +45,7 @@ Follow these six parts in order. Total time is usually about 10 minutes.
 
 ## Part 5 — Verify Completed Bars & Forming-Bar Boundary (Connection Guide Step 3)
 
+- [ ] **Privacy check before requesting chart data:** DataBridge runs locally and passes the chart data you request to your connected AI application. DataBridge itself has no cloud relay or telemetry, but your AI application may send tool results to a cloud provider for processing. Check your AI app's privacy settings and your data provider's terms before sharing chart data. Saved captures remain on disk after ATAS closes.
 - [ ] In the **Connection Guide**, under **Step 3**, click **Copy First Test Prompt** and paste it into your AI app.
 - [ ] Choose your chart when asked and let it show the **last 3 completed bars** (bar index, recorded time, close, and `RSI(14)`).
 - [ ] Compare one returned row against the same candle in ATAS using the crosshair:
@@ -64,7 +65,7 @@ Follow these six parts in order. Total time is usually about 10 minutes.
   1. Your Windows version, ATAS edition (Classic or X) & build number, and which AI app you used.
   2. Roughly how long setup took and whether you needed any extra download (such as ASP.NET Core Runtime 10).
   3. Whether the completed bar values matched ATAS, whether the forming bar was properly excluded, and whether autostart worked after signing back in.
-  4. Any confusing step or exact error message (include version `1.0.0` and which part/step you were on).
+  4. Any confusing step or exact error message (include version `1.0.1` and which part/step you were on).
   5. The first useful question you asked about your own chart.
 
-> **Privacy note:** Never share `%LOCALAPPDATA%\DataBridge\ATAS\config.json`, access tokens, account numbers, or full chart exports when sending feedback.
+> **Privacy note:** Never share `%LOCALAPPDATA%\DataBridge\ATAS\config.json`, access tokens, credentials, account numbers, or full chart exports when sending feedback.

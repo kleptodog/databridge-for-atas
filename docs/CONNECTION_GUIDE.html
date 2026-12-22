@@ -137,7 +137,7 @@
 <body>
 <div class="container">
   <header>
-    <div class="badge">DataBridge for ATAS v1.0.0 &bull; Completed bars only</div>
+    <div class="badge">DataBridge for ATAS v1.0.1 &bull; Public beta &bull; Completed bars only</div>
     <h1>Connection Guide</h1>
     <p class="subtitle">Three quick steps to connect your AI assistant — no manual config file editing needed.</p>
   </header>
@@ -167,7 +167,7 @@
       <li>Open the chart's <strong>Indicators</strong> window and add the <strong>DataBridge Reader</strong> indicator (<strong>Indicators &rarr; Diagnostics &rarr; DataBridge Reader</strong>) once to that chart.</li>
     </ol>
     <div class="callout info">
-      <strong>Important:</strong> The <strong>DataBridge Reader</strong> indicator is what registers the chart with the DataBridge service. Without it attached, a chart will <strong>not</strong> be registered or visible to your AI app. It has no visible plot, and one instance covers all panels on that chart.
+      <strong>Important:</strong> The <strong>DataBridge Reader</strong> indicator is what registers the chart with the DataBridge service. Without it attached, a chart will <strong>not</strong> be registered or visible to your AI app. It has no visible plot, and one instance covers <strong>all panels</strong> on that chart &mdash; including <strong>hidden numeric series</strong> and <strong>exposed public scalar indicator settings</strong>.
     </div>
   </section>
 
@@ -197,6 +197,9 @@ Please:
 
   <section class="card">
     <h2>Step 3: Test the Connection</h2>
+    <div class="callout" style="margin-top:0;margin-bottom:12px;">
+      <strong>Privacy notice (before requesting chart data):</strong> DataBridge runs locally and passes the chart data you request to your connected AI application. DataBridge itself has no cloud relay or telemetry. Your AI application may send tool results to a cloud provider for processing. Check its privacy settings and your data provider&rsquo;s terms before sharing chart data. An attached reader covers all panels on that chart (including hidden numeric series and exposed public scalar indicator settings), and saved captures remain available on disk after ATAS closes. Never share <code>%LOCALAPPDATA%\DataBridge\ATAS\config.json</code>, access tokens, credentials, account numbers, or full chart exports.
+    </div>
     <div class="callout info" style="margin-top:0;margin-bottom:12px;">
       <strong>Wait 10–15 seconds</strong> after Step 2 finishes (or reload / restart / start a new chat if your AI app asked you to), then paste the prompt below.
     </div>
@@ -233,7 +236,7 @@ If the databridge_atas MCP tools are not visible in your tool list yet, do NOT t
       <li>Your ATAS Classic or ATAS X indicator DLL (<code>DataBridge Reader</code>) is installed</li>
       <li>Your open chart has the <strong>DataBridge Reader</strong> indicator added (<strong>Indicators &rarr; Diagnostics &rarr; DataBridge Reader</strong>)</li>
     </ul>
-    <p style="margin-bottom:0;font-size:0.9rem;color:var(--muted);">Never share <code>%LOCALAPPDATA%\DataBridge\ATAS\config.json</code> or any tokens when asking for help.</p>
+    <p style="margin-bottom:0;font-size:0.9rem;color:var(--muted);">Never share <code>%LOCALAPPDATA%\DataBridge\ATAS\config.json</code>, access tokens, credentials, account numbers, or full chart exports when asking for help.</p>
   </section>
 
   <section class="card">

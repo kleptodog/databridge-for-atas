@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using System.Diagnostics;
 using System.Globalization;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
@@ -14,6 +15,9 @@ namespace DataBridge.Atas.Reader;
 [Category("Diagnostics")]
 public sealed class DataBridgeReader : Indicator, IChartReader
 {
+    private static readonly string ReaderVersion =
+        typeof(DataBridgeReader).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+        ?? "1.0.1";
     private static readonly Lazy<BridgeServer> Broker = new(() => new BridgeServer());
     private sealed class Identity { public string Id { get; } = Guid.NewGuid().ToString("N"); }
     private readonly ConditionalWeakTable<object, Identity> _identities = new();
@@ -124,7 +128,7 @@ public sealed class DataBridgeReader : Indicator, IChartReader
         var last = CurrentBar > 1 ? Candle(CurrentBar - 2) : null;
         return new(_chartId, ChartLabel, InstrumentInfo?.Instrument ?? "", ChartInfo?.TimeFrame ?? "",
             Revision(budget, metadata), CurrentBar, CurrentBar - 2,
-            _recalculating || IsLoading || ChartInfo == null, "1.0.0", metadata,
+            _recalculating || IsLoading || ChartInfo == null, ReaderVersion, metadata,
             new(first?.Time, last?.Time, first?.TimeKind));
     }
 

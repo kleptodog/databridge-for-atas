@@ -1,9 +1,11 @@
-; DataBridge for ATAS v1.0.0 — Per-user Inno Setup 6 installer script
+; DataBridge for ATAS v{#AppVersion} — Per-user Inno Setup 6 installer script
 ; Framework-dependent: checks for Microsoft ASP.NET Core Runtime 10 (x64)
 ; and never bundles .NET runtime binaries.
 
 #define AppName "DataBridge for ATAS"
-#define AppVersion "1.0.0"
+#ifndef AppVersion
+  #define AppVersion "1.0.1"
+#endif
 #define AppPublisher "DataBridge for ATAS"
 #define StageDir "..\dist\stage"
 
@@ -31,11 +33,18 @@ DisableProgramGroupPage=yes
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
+[InstallDelete]
+; v1.0.0 shipped these publish artifacts. Never sweep the user's install directory.
+Type: files; Name: "{app}\DataBridge.Host.pdb"; Check: IsDataBridgeUpgrade
+Type: files; Name: "{app}\DataBridge.McpProxy.pdb"; Check: IsDataBridgeUpgrade
+Type: files; Name: "{app}\DataBridge.Host.staticwebassets.endpoints.json"; Check: IsDataBridgeUpgrade
+Type: files; Name: "{app}\web.config"; Check: IsLegacyWebConfig
+
 [Files]
-Source: "{#StageDir}\app\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#StageDir}\app\*"; DestDir: "{app}"; Excludes: "*.pdb,*.xml,*.dbg,*.log,*.tmp,web.config,*staticwebassets*,ATAS.*.dll,OFT.*.dll,Utils.Common.dll,System.Drawing.Common.dll"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#StageDir}\readers\DataBridge.AtasReader.dll"; DestDir: "{app}\readers"; Flags: ignoreversion
 Source: "{#StageDir}\readers\DataBridge.AtasReaderX.dll"; DestDir: "{app}\readers"; Flags: ignoreversion
-Source: "{#StageDir}\docs\*"; DestDir: "{app}\docs"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#StageDir}\docs\*"; DestDir: "{app}\docs"; Excludes: "*.pdb,*.tmp,*.log"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 ; Install only the matching reader DLL(s) into detected ATAS platform indicator folders.
 Source: "{#StageDir}\readers\DataBridge.AtasReader.dll"; DestDir: "{userappdata}\ATAS\Indicators"; Check: HasAtasClassic; BeforeInstall: BackupClassicReader; Flags: ignoreversion
@@ -76,6 +85,24 @@ var
   PrereqStatusLabel: TNewStaticText;
   DownloadBtn: TNewButton;
   RecheckBtn: TNewButton;
+
+function IsDataBridgeUpgrade(): Boolean;
+begin
+  Result := FileExists(ExpandConstant('{app}\DataBridge.Host.exe')) and
+            FileExists(ExpandConstant('{app}\DataBridge.McpProxy.exe'));
+end;
+
+function IsLegacyWebConfig(): Boolean;
+var
+  ConfigPath: String;
+begin
+  Result := False;
+  ConfigPath := ExpandConstant('{app}\web.config');
+  if IsDataBridgeUpgrade() and FileExists(ConfigPath) then
+    { Only remove the unmodified win-x64 web.config published by v1.0.0. }
+    Result := CompareText(GetSHA256OfFile(ConfigPath),
+      '56845a3453d91012481d481b4084139f4039ecc458b8325a2e6a6d6810ebeb0e') = 0;
+end;
 
 function HasDotNetSharedFx10(const FrameworkName: String): Boolean;
 var

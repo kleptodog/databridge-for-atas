@@ -10,7 +10,14 @@ DataBridge for ATAS lets a connected AI application request candle data and stor
 
 The supported operating arrangement is **ATAS Classic or ATAS X**, one platform at a time, with the matching reader DLL installed. Both readers connect automatically to the same background host (`DataBridge.Host.exe`).
 
-Everything stays on your local PC using same-user named pipes and an authenticated loopback HTTP endpoint (`127.0.0.1`). There is no cloud relay and no order-execution capability.
+## Privacy & data scope
+
+> DataBridge runs locally and passes the chart data you request to your connected AI application. DataBridge itself has no cloud relay or telemetry. Your AI application may send tool results to a cloud provider for processing. Check its privacy settings and your data provider's terms before sharing chart data.
+
+- **Local transport:** Communication between ATAS and `DataBridge.Host.exe` uses same-user Windows named pipes, and the local MCP endpoint uses an authenticated loopback HTTP port (`127.0.0.1`). There is no order-execution capability.
+- **What an attached reader can access:** Adding **DataBridge Reader** to a chart covers **all panels** on that chart, including **hidden numeric series** (`ValueDataSeries`) and **exposed public scalar indicator settings**.
+- **Saved captures persist:** Local history captures under `%LOCALAPPDATA%\DataBridge\ATAS\history\` remain available on disk after ATAS closes (and are preserved by default when uninstalling).
+- **Do not share sensitive files:** Never share `%LOCALAPPDATA%\DataBridge\ATAS\config.json`, access tokens, credentials, account numbers, or full chart exports.
 
 ## Getting a chart connected
 

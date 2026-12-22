@@ -26,7 +26,7 @@ DataBridge for ATAS is **not tied to a single vendor or fixed list of apps**. It
 2. Load a quiet chart (or a longer timeframe) and add a simple numeric indicator to test with, such as **`RSI(14)`**.
 3. Open the chart's **Indicators** window and add the **DataBridge Reader** indicator (**Indicators → Diagnostics → DataBridge Reader**) once to that chart.
 
-> **Important:** The **DataBridge Reader** indicator is what registers the chart with the DataBridge service. Without it attached, a chart will **not** be registered or visible to your AI app. It has no visible plot, and one instance covers all panels on that chart.
+> **Important:** The **DataBridge Reader** indicator is what registers the chart with the DataBridge service. Without it attached, a chart will **not** be registered or visible to your AI app. It has no visible plot, and one instance covers **all panels** on that chart — including **hidden numeric series** and **exposed public scalar indicator settings**.
 
 ---
 
@@ -53,6 +53,8 @@ Please:
 ---
 
 ## Step 3: Test the Connection
+
+> **Privacy notice (before requesting chart data):** DataBridge runs locally and passes the chart data you request to your connected AI application. DataBridge itself has no cloud relay or telemetry. Your AI application may send tool results to a cloud provider for processing. Check its privacy settings and your data provider's terms before sharing chart data. An attached reader covers all panels on that chart (including hidden numeric series and exposed public scalar indicator settings), and saved captures remain available on disk after ATAS closes. Never share `%LOCALAPPDATA%\DataBridge\ATAS\config.json`, access tokens, credentials, account numbers, or full chart exports.
 
 > **Wait 10–15 seconds** after Step 2 finishes (or reload / restart / start a new chat if your AI app asked you to), then paste the prompt below.
 
@@ -84,7 +86,7 @@ Run **Start Menu → DataBridge for ATAS → DataBridge for ATAS - Status & Setu
 - Your ATAS Classic / ATAS X indicator DLL (`DataBridge Reader`) is installed
 - Your open chart has the **DataBridge Reader** indicator added (**Indicators → Diagnostics → DataBridge Reader**)
 
-Do not share `%LOCALAPPDATA%\DataBridge\ATAS\config.json` or any tokens when asking for help.
+Do not share `%LOCALAPPDATA%\DataBridge\ATAS\config.json`, access tokens, credentials, account numbers, or full chart exports when asking for help.
 
 ---
 

@@ -15,7 +15,7 @@ internal static class HistoryTests
         public string? Fault;
         public Action<Fixture, BridgeRequest>? Before;
         public TaskCompletionSource? Gate;
-        public ChartListing Chart => new("fixture:chart", "Fixture", Instrument, TimeFrame, Revision, Loaded, Loaded - 2, false, "1.0.0",
+        public ChartListing Chart => new("fixture:chart", "Fixture", Instrument, TimeFrame, Revision, Loaded, Loaded - 2, false, "1.0.1",
             MetadataMissing ? null : new(1, MetadataHash, true, "fixture-module", "Fixture", "Renko", "12", "ticks", "0.25", "12.5", "2.75", new(), new(), "fixture"));
         public string[] Ids => Enumerable.Range(0, IndicatorCount).Select(i => "indicator" + i).ToArray();
         public IndicatorListing[] Inventory => Ids.Select(id => new IndicatorListing(id, id, "", "Fixture", "1", false, false,

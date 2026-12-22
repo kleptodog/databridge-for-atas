@@ -2,7 +2,6 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <AssemblyName>DataBridge.McpProxy</AssemblyName>
-    <Version>1.0.0</Version>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Shared/Protocol.cs" Link="Shared/Protocol.cs" />
