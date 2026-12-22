@@ -269,7 +269,144 @@ internal static class Phase2Tests
         }
         finally { wideReader.Detach(); }
 
-        // 5. Mixed v1.0.1 reader rejection for read_current_values over real named pipe
+        // 5. Late observation-window mutation & loading-during-comparison regression tests (Codex Phase 2 review)
+        var lateCore = new ChartCore();
+        var latePanel = new FixturePanel();
+        lateCore.Data.Panels.Add(latePanel);
+        var lateOrigChart = new FixtureChart(lateCore);
+        var lateDp = new IndicatorDataProvider
+        {
+            ChartInfo = lateOrigChart,
+            Candles = Enumerable.Range(0, 6).Select(n => new Candle(n < 2 ? t0 : t0.AddMinutes(n), 10, 12, 9, 11)).ToList()
+        };
+        var lateInd = new Indicator { DataProvider = lateDp, Panel = "1", Name = "LateProbe" };
+        var lateMain = new ValueDataSeries("X", 10m, 11m, 12m, 13m, 14m, 15m, 16m);
+        lateInd.DataSeries.Clear();
+        lateInd.DataSeries.Add(lateMain);
+        var lateReader = new DataBridgeReader { DataProvider = lateDp, ChartLabel = "Late Fixture" };
+        latePanel.Items.AddRange([lateInd, lateReader]);
+        lateReader.Attach();
+        try
+        {
+            async Task<BridgeRequest> GetLateReq(bool compare)
+            {
+                var inv = JsonSerializer.SerializeToElement(await lateReader.ExecuteAsync(new("list_indicators", lateReader.ChartId), default), Wire.Json);
+                string lRev = inv.GetProperty("chart").GetProperty("revision").GetString()!;
+                string lId = inv.GetProperty("indicators")[0].GetProperty("instanceId").GetString()!;
+                return new("read_current_values", lateReader.ChartId, lRev, IndicatorIds: [lId], IncludeLastCompleted: compare);
+            }
+
+            // 5a. Loading flips true during the 2nd completed comparison read
+            var cmpReq = await GetLateReq(true);
+            int lateHits = 0;
+            lateMain.OnRead = (idx, v) => { if (idx == 4 && ++lateHits == 2) lateInd.IsLoading = true; return v; };
+            try
+            {
+                await reject(async () => await lateReader.ExecuteAsync(cmpReq, default),
+                    "Indicator changed during read", "Late loading change during second completed comparison read rejected");
+                check(lateHits == 2, "Second completed comparison read reached before late loading rejection");
+            }
+            finally { lateMain.OnRead = null; lateInd.IsLoading = false; }
+
+            // 5b. All 6 late mutations + ordinary same-bar OHLC tick control on final GetCandle(currentIdx)
+            // Tested on BOTH include_last_completed=false (current-only) and true (combined).
+            foreach (bool compare in new[] { false, true })
+            {
+                string mode = compare ? "combined" : "current-only";
+                foreach (var (action, expectedMsg) in new (string, string?)[]
+                {
+                    ("append", "bar count"),
+                    ("recalculate", "reloaded or recalculated"),
+                    ("detach", "detached"),
+                    ("loading", "Indicator changed during read"),
+                    ("replaceSeries", "series were replaced"),
+                    ("same-count new time", "Observable bar identity"),
+                    ("tick OHLC", null)
+                })
+                {
+                    var reqNow = await GetLateReq(compare);
+                    var before = lateDp.Candles[5];
+                    int hits = 0;
+                    Indicator.OnGetCandle = idx =>
+                    {
+                        if (idx != 5 || ++hits != 2) return;
+                        switch (action)
+                        {
+                            case "append": lateDp.Candles.Add(new Candle(t0.AddMinutes(6), 10, 12, 9, 11)); break;
+                            case "recalculate": lateReader.Recalculate(); break;
+                            case "detach": lateDp.ChartInfo = new FixtureChart(new ChartCore()); break;
+                            case "loading": lateInd.IsLoading = true; break;
+                            case "replaceSeries": lateInd.DataSeries[0] = new ValueDataSeries("X", 10m, 11m, 12m, 13m, 14m, 111m); break;
+                            case "same-count new time": lateDp.Candles[5] = before with { Time = t0.AddMinutes(27) }; break;
+                            case "tick OHLC": lateDp.Candles[5] = before with { Close = before.Close + 0.1m }; break;
+                        }
+                    };
+                    try
+                    {
+                        if (expectedMsg is null)
+                        {
+                            var ok = JsonSerializer.SerializeToElement(await lateReader.ExecuteAsync(reqNow, default), Wire.Json);
+                            check(ok.GetProperty("currentBar").GetProperty("index").GetInt32() == 5
+                                && ok.GetProperty("currentBar").GetProperty("isForming").GetBoolean(),
+                                $"Final lookup {action} ({mode}) succeeds cleanly");
+                        }
+                        else
+                        {
+                            await reject(async () => await lateReader.ExecuteAsync(reqNow, default),
+                                expectedMsg, $"Final lookup {action} ({mode}) rejected");
+                        }
+                        check(hits == 2, $"Reached final GetCandle lookup for {action} ({mode})");
+                    }
+                    finally
+                    {
+                        Indicator.OnGetCandle = null;
+                        if (lateDp.Candles.Count == 7) lateDp.Candles.RemoveAt(6);
+                        lateDp.ChartInfo = lateOrigChart;
+                        lateDp.Candles[5] = before;
+                        lateInd.IsLoading = false;
+                        lateInd.DataSeries[0] = lateMain;
+                    }
+                }
+            }
+
+            // 5c. Distinct-series 20,000-cell budget checks (10,000 and 10,001 distinct ValueDataSeries)
+            foreach (int n in new[] { 10_000, 10_001 })
+            {
+                lateInd.DataSeries.Clear();
+                for (int i = 0; i < n; i++)
+                    lateInd.DataSeries.Add(new ValueDataSeries("s" + i, 0m, 1m, 2m, 3m, 4m, i));
+                var dInv = JsonSerializer.SerializeToElement(await lateReader.ExecuteAsync(new("list_indicators", lateReader.ChartId), default), Wire.Json);
+                string dRev = dInv.GetProperty("chart").GetProperty("revision").GetString()!;
+                string dId = dInv.GetProperty("indicators")[0].GetProperty("instanceId").GetString()!;
+                var oneRow = JsonSerializer.SerializeToElement(await lateReader.ExecuteAsync(
+                    new("read_current_values", lateReader.ChartId, dRev, IndicatorIds: [dId], IncludeLastCompleted: false), default), Wire.Json);
+                var sArr = oneRow.GetProperty("indicators")[0].GetProperty("series");
+                check(sArr.GetArrayLength() == n && sArr[n - 1].GetProperty("values")[0].GetProperty("value").GetString() == (n - 1).ToString(),
+                    $"{n} distinct series single-row read succeeds with exact final value");
+                if (n == 10_000)
+                {
+                    var twoRow = JsonSerializer.SerializeToElement(await lateReader.ExecuteAsync(
+                        new("read_current_values", lateReader.ChartId, dRev, IndicatorIds: [dId], IncludeLastCompleted: true), default), Wire.Json);
+                    check(twoRow.GetProperty("indicators")[0].GetProperty("series").GetArrayLength() == n
+                        && twoRow.GetProperty("lastCompleted").GetProperty("indicators")[0].GetProperty("series")[n - 1].GetProperty("values")[0].GetProperty("value").GetString() == "4",
+                        "10,000 distinct series with comparison (20,000 cells) succeeds");
+                }
+                else
+                {
+                    await reject(async () => await lateReader.ExecuteAsync(
+                        new("read_current_values", lateReader.ChartId, dRev, IndicatorIds: [dId], IncludeLastCompleted: true), default),
+                        "20002", "10,001 distinct series with comparison (20,002 cells) rejected cleanly");
+                }
+            }
+        }
+        finally
+        {
+            Indicator.OnGetCandle = null;
+            lateMain.OnRead = null;
+            lateReader.Detach();
+        }
+
+        // 6. Mixed v1.0.1 reader rejection for read_current_values over real named pipe
         string bridgeId = Guid.NewGuid().ToString("N");
         string pipeName = $"{Wire.PipePrefix}{Environment.ProcessId}.{bridgeId}";
         var oldDesc = new BridgeDescriptor(Wire.Version, bridgeId, pipeName, Environment.ProcessId, DateTime.UtcNow);

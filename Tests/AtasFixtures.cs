@@ -59,7 +59,8 @@ namespace ATAS.Indicators
         public IChart? ChartInfo => DataProvider?.ChartInfo;
         public InstrumentInfo? InstrumentInfo { get; set; } = new("FIXTURE");
         public int CurrentBar => DataProvider?.Candles.Count ?? 0;
-        protected Candle GetCandle(int i) => DataProvider!.Candles[i];
+        public static Action<int>? OnGetCandle { get; set; }
+        protected Candle GetCandle(int i) { OnGetCandle?.Invoke(i); return DataProvider!.Candles[i]; }
         protected virtual void OnInitialize() { }
         protected virtual void OnRecalculate() { }
         protected virtual void OnFinishRecalculate() { }

@@ -582,6 +582,16 @@ public sealed class DataBridgeReader : Indicator, IChartReader
             if (afterCurrent.Time != currentBarTime || afterCurrent.Time.Kind != currentBarTimeKind
                 || FirstBarIdentity(loadedBars) != firstBarIdentity)
                 throw new BridgeException("Observable bar identity changed during read (possible reload at equal count); retry.");
+            // Last observation fence after the final platform reads, including optional comparison.
+            CheckStructureUnchanged(curSelected, CheckBudget);
+            if (!ReferenceEquals(chartInfo, ChartInfo) || IsLoading || _recalculating || _disposed)
+                throw new BridgeException("Chart detached, loading, or disposed during read; retry.");
+            if (Interlocked.Read(ref _generation) != startGen)
+                throw new BridgeException("Chart reloaded or recalculated during read; retry.");
+            if (Interlocked.Read(ref _mappingEpoch) != mappingEpoch)
+                throw new BridgeException("Indicator settings or mapping changed during request. Call list_indicators again.");
+            if (CurrentBar != loadedBars)
+                throw new BridgeException("A new bar formed or chart bar count changed during the read; retry.");
             CheckBudget();
 
             string observationEndUtc = DateTime.UtcNow.ToString("O");
