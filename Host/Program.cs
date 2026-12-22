@@ -90,7 +90,11 @@ using (lease)
         builder.Services.AddSingleton(sp => new HistoryCollector(sp.GetRequiredService<BridgeClient>().ForChartAsync,
             config.HistoryRoot, sp.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping,
             collectionTimeoutMinutes: config.CollectionTimeoutMinutes));
-        builder.Services.AddMcpServer().WithHttpTransport(o => o.SessionMode = HttpServerSessionMode.Stateless)
+        builder.Services.AddMcpServer(o =>
+            {
+                o.ServerInstructions = "DataBridge for ATAS exposes completed-bar indicator reads and local frozen captures (forming bar excluded). Call get_usage_guide for compact workflows, exact parameters, tool-name topics, and pagination rules. For live reads, call list_indicators or resolve_indicator for chart.revision first; offline reads of frozen datasets use saved IDs with no live chart.";
+            })
+            .WithHttpTransport(o => o.SessionMode = HttpServerSessionMode.Stateless)
             .WithTools<IndicatorTools>();
         var app = builder.Build();
         // Loopback binding plus explicit Host/Origin/auth checks: no public or browser endpoint.

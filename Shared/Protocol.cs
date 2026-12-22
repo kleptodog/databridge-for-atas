@@ -9,21 +9,31 @@ public sealed record BridgeRequest(string Operation, string? ChartId = null, str
     int StartIndex = 0, int Count = 1, string[]? IndicatorIds = null,
     string? FromTime = null, string? ToTime = null,
     string? TypeName = null, Dictionary<string, string>? Settings = null,
-    string? Panel = null, string? SeriesId = null, string? Name = null);
+    string? Panel = null, string? SeriesId = null, string? Name = null,
+    string? PanelId = null, int? PanelIndex = null, bool? IsPricePanel = null, bool? IncludeMembers = null,
+    bool? Visible = null);
 public sealed record BridgeReply(bool Ok, object? Data = null, string? Error = null);
 public sealed record ChartListing(string ChartId, string Label, string Instrument, string TimeFrame,
     string Revision, int LoadedBars, int LastCompletedIndex, bool Loading, string ReaderVersion,
-    ChartMetadata? Metadata = null, HistoryCoverage? HistoryCoverage = null);
+    ChartMetadata? Metadata = null, HistoryCoverage? HistoryCoverage = null, string[]? Capabilities = null);
 public sealed record HistoryCoverage(string? FirstLoadedTime, string? LastCompletedTime, string? TimeKind);
 public sealed record ChartMetadata(int SchemaVersion, string ConfigurationHash, bool EssentialFieldsAvailable,
     string? PlatformModuleId, string? Title, string? ChartType, string? NominalSize, string? SizeUnit,
     string? TickSize, string? TickValue, string? RenkoBodyPriceSpan,
     SortedDictionary<string, string?> Configuration, SortedDictionary<string, string> Unavailable, string Coverage);
 public sealed record SeriesListing(int Index, string Id, string Name, string Type, bool Numeric,
-    bool Hidden, bool Visible, int Count);
+    bool Hidden, bool Visible, int Count, bool? ShowZeroValue = null);
 public sealed record IndicatorListing(string InstanceId, string Name, string CustomName, string Type,
     string Panel, bool Loading, bool Disposed, SeriesListing[] Series,
-    SettingsSnapshot Settings, SourceListing Source);
+    SettingsSnapshot Settings, SourceListing Source,
+    string? PanelId = null, int? PanelIndex = null, bool? IsPricePanel = null, bool? Visible = null);
+public sealed record PanelMemberSummary(string InstanceId, string Name, string CustomName, string Type,
+    int TotalSeriesCount, int NumericSeriesCount, bool? Visible = null);
+public sealed record PanelListing(string PanelId, int PanelIndex, string Label, bool? IsPricePanel,
+    int IndicatorCount, int TotalSeriesCount, int NumericSeriesCount,
+    PanelMemberSummary[]? Members = null);
+public sealed record AppliedPanelFilters(string? Panel = null, string? PanelId = null,
+    int? PanelIndex = null, bool? IsPricePanel = null, bool? Visible = null);
 public sealed record SettingsSnapshot(SortedDictionary<string, string?> Values,
     SortedDictionary<string, string> Unavailable, string Coverage);
 public sealed record SourceListing(string? Identity, string? Type, string[] OwnerSeries);
@@ -41,9 +51,15 @@ public static class Wire
     public const int MaxFrame = 16 * 1024 * 1024;
     public const int MaxBars = 500;
     public const int MaxCells = 20000;
+    public const string CapListPanels = "list_panels";
+    public const string CapPanelFilters = "panel_filters";
+    public const string PanelMembershipChangedMessage = "Panel membership changed during read; retry.";
+    public static readonly string[] ReaderCapabilities = [CapListPanels, CapPanelFilters];
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     public static string RegistryDirectory => Environment.GetEnvironmentVariable("DATABRIDGE_ATAS_BRIDGE_REGISTRY")
         ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DataBridge", "ATAS", "bridges", "v1");
+    public static bool HasNewPanelFilter(BridgeRequest request)
+        => request.PanelId != null || request.PanelIndex.HasValue || request.IsPricePanel.HasValue || request.Visible.HasValue;
     public static async Task WriteAsync<T>(Stream stream, T message, CancellationToken ct)
     {
         byte[] body = JsonSerializer.SerializeToUtf8Bytes(message, Json);

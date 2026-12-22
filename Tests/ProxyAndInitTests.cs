@@ -80,15 +80,122 @@ internal static class ProxyAndInitTests
             try
             {
                 var hello = await Rpc("initialize", new { protocolVersion = "2025-11-25", capabilities = new { }, clientInfo = new { name = "proxy-test", version = "1" } });
-                check(hello.TryGetProperty("result", out _), "DataBridge.McpProxy auto-starts host and completes MCP initialize");
+                check(hello.TryGetProperty("result", out var helloResult)
+                    && helloResult.TryGetProperty("instructions", out var instEl)
+                    && instEl.GetString()!.Contains("get_usage_guide"),
+                    "DataBridge.McpProxy auto-starts host, completes MCP initialize, and returns terse ServerInstructions");
                 await proxy.StandardInput.WriteLineAsync("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}");
                 await proxy.StandardInput.FlushAsync();
 
                 var tools = await Rpc("tools/list", new { });
                 var toolArr = tools.GetProperty("result").GetProperty("tools").EnumerateArray().ToArray();
-                var names = toolArr.Select(t => t.GetProperty("name").GetString()).ToHashSet();
-                check(toolArr.Length == 10 && names.Contains("read_completed_bars") && names.Contains("read_completed_bars_by_time") && names.Contains("read_collected_bars"),
-                    "Proxy tools/list returns all 10 renamed MCP tools");
+                var toolMap = toolArr.ToDictionary(t => t.GetProperty("name").GetString()!);
+                var originalTen = new Dictionary<string, string[]>
+                {
+                    ["list_charts"] = [],
+                    ["list_indicators"] = ["chart_id"],
+                    ["resolve_indicator"] = ["chart_id"],
+                    ["read_completed_bars"] = ["chart_id", "expected_revision", "start_index", "count", "indicator_ids"],
+                    ["read_completed_bars_by_time"] = ["chart_id", "expected_revision", "from_time", "to_time", "indicator_ids"],
+                    ["collect_completed_history"] = ["chart_id", "expected_revision", "indicator_ids"],
+                    ["get_history_collection"] = ["dataset_id"],
+                    ["list_history_collections"] = [],
+                    ["cancel_history_collection"] = ["dataset_id"],
+                    ["read_collected_bars"] = ["dataset_id", "start_index", "count", "indicator_ids"]
+                };
+                bool originalsIntact = originalTen.All(kv =>
+                {
+                    if (!toolMap.TryGetValue(kv.Key, out var t)) return false;
+                    var req = t.GetProperty("inputSchema").TryGetProperty("required", out var rEl)
+                        ? rEl.EnumerateArray().Select(x => x.GetString()!).ToHashSet(StringComparer.Ordinal)
+                        : new HashSet<string>(StringComparer.Ordinal);
+                    return req.SetEquals(kv.Value);
+                });
+                check(toolArr.Length == 12 && originalsIntact && toolMap.ContainsKey("list_panels") && toolMap.ContainsKey("get_usage_guide"),
+                    "Proxy tools/list returns all 12 MCP tools with exact required-argument set equality on original 10 tools");
+
+                bool ValidateStep(JsonElement step, out string? error)
+                {
+                    error = null;
+                    string toolName = step.GetProperty("tool").GetString()!;
+                    if (!toolMap.TryGetValue(toolName, out var schemaTool))
+                    { error = $"Unknown tool {toolName}"; return false; }
+                    var schema = schemaTool.GetProperty("inputSchema");
+                    var props = schema.TryGetProperty("properties", out var pEl) ? pEl : default;
+                    var reqSet = schema.TryGetProperty("required", out var rEl)
+                        ? rEl.EnumerateArray().Select(x => x.GetString()!).ToHashSet(StringComparer.Ordinal)
+                        : new HashSet<string>(StringComparer.Ordinal);
+                    var argsObj = step.GetProperty("arguments");
+                    var argNames = argsObj.EnumerateObject().Select(p => p.Name).ToHashSet(StringComparer.Ordinal);
+                    if (!reqSet.All(argNames.Contains))
+                    { error = $"Missing required arg in {toolName}"; return false; }
+                    foreach (var prop in argsObj.EnumerateObject())
+                    {
+                        if (props.ValueKind != JsonValueKind.Object || !props.TryGetProperty(prop.Name, out var propSchema))
+                        { error = $"Unknown arg {prop.Name} in {toolName}"; return false; }
+                        string expectedTypes = propSchema.TryGetProperty("type", out var tEl) ? tEl.GetRawText() : "";
+                        bool typeOk = prop.Value.ValueKind switch
+                        {
+                            JsonValueKind.String => expectedTypes.Contains("string"),
+                            JsonValueKind.Number => expectedTypes.Contains("integer") || expectedTypes.Contains("number"),
+                            JsonValueKind.True or JsonValueKind.False => expectedTypes.Contains("boolean"),
+                            JsonValueKind.Array => expectedTypes.Contains("array"),
+                            JsonValueKind.Object => expectedTypes.Contains("object"),
+                            _ => true
+                        };
+                        if (!typeOk && !string.IsNullOrEmpty(expectedTypes))
+                        { error = $"Type mismatch {prop.Name} in {toolName}: {prop.Value.ValueKind} vs {expectedTypes}"; return false; }
+                    }
+                    return true;
+                }
+
+                // Validate get_usage_guide covers every exposed tool, supports exact tool-name topic lookups, and all JSON examples match tools/list schemas
+                var guideOverview = ToolData(await Rpc("tools/call", new { name = "get_usage_guide", arguments = new { } }));
+                var guideTools = ToolData(await Rpc("tools/call", new { name = "get_usage_guide", arguments = new { topic = "tools" } }));
+                var guideWorkflows = ToolData(await Rpc("tools/call", new { name = "get_usage_guide", arguments = new { topic = "workflows" } }));
+                var guideTrouble = ToolData(await Rpc("tools/call", new { name = "get_usage_guide", arguments = new { topic = "troubleshooting" } }));
+                var guideUnknown = ToolData(await Rpc("tools/call", new { name = "get_usage_guide", arguments = new { topic = "nonexistent" } }));
+                var documentedTools = guideTools.GetProperty("tools").EnumerateArray().Select(t => t.GetProperty("name").GetString()!).ToHashSet();
+                check(guideOverview.GetProperty("topic").GetString() == "overview"
+                    && guideTrouble.GetProperty("items").GetArrayLength() >= 5
+                    && guideUnknown.GetProperty("found").GetBoolean() == false
+                    && toolMap.Keys.All(documentedTools.Contains) && documentedTools.Count == toolMap.Count,
+                    "get_usage_guide serves all topics and documents every exposed MCP tool");
+
+                bool allToolTopicsValid = true;
+                string? toolTopicErr = null;
+                foreach (var tName in toolMap.Keys.OrderBy(x => x, StringComparer.Ordinal))
+                {
+                    var topicData = ToolData(await Rpc("tools/call", new { name = "get_usage_guide", arguments = new { topic = tName } }));
+                    if (!topicData.TryGetProperty("found", out var fEl) || !fEl.GetBoolean())
+                    { allToolTopicsValid = false; toolTopicErr = $"Tool topic {tName} returned found!=true"; break; }
+                    if (!ValidateStep(topicData.GetProperty("example"), out toolTopicErr))
+                    { allToolTopicsValid = false; break; }
+                }
+                check(allToolTopicsValid, "Every exact tool name from tools/list resolves in get_usage_guide with schema-valid example" + (toolTopicErr != null ? $" ({toolTopicErr})" : ""));
+
+                bool allExamplesValid = true;
+                string? exampleErr = null;
+                foreach (var wf in guideWorkflows.GetProperty("examples").EnumerateArray())
+                {
+                    foreach (var step in wf.GetProperty("steps").EnumerateArray())
+                    {
+                        if (!ValidateStep(step, out exampleErr)) { allExamplesValid = false; break; }
+                    }
+                    if (!allExamplesValid) break;
+                }
+                check(allExamplesValid, "All get_usage_guide workflow JSON examples validate against tools/list schemas" + (exampleErr != null ? $" ({exampleErr})" : ""));
+
+                var panels = ToolData(await Rpc("tools/call", new { name = "list_panels", arguments = new { chart_id = chartId, include_members = true } }));
+                string fixturePanelId = panels.GetProperty("panels")[0].GetProperty("panelId").GetString()!;
+                check(panels.GetProperty("panels").GetArrayLength() == 1 && !panels.TryGetProperty("revision", out _),
+                    "Proxy list_panels works end-to-end without issuing a read revision");
+
+                var filteredList = ToolData(await Rpc("tools/call", new { name = "list_indicators", arguments = new { chart_id = chartId, panel_id = fixturePanelId, visible = true } }));
+                check(filteredList.GetProperty("indicators").GetArrayLength() == 2
+                    && filteredList.GetProperty("appliedFilters").GetProperty("panelId").GetString() == fixturePanelId
+                    && filteredList.GetProperty("appliedFilters").GetProperty("visible").GetBoolean() == true,
+                    "Proxy filtered list_indicators acknowledges appliedFilters including visible end-to-end");
 
                 var charts = ToolData(await Rpc("tools/call", new { name = "list_charts", arguments = new { } }));
                 check(charts.GetProperty("charts").GetArrayLength() == 1, "Proxy discovers attached fixture DataBridgeReader over named pipe");
@@ -127,13 +234,67 @@ internal static class ProxyAndInitTests
             // 4. --check reports healthy service and connected chart without leaking token.
             var chk = await RunExe(proxyExe, "--check");
             check(chk.ExitCode == 0
-                && chk.StdOut.Contains("RUNNING (v1.0.1")
+                && chk.StdOut.Contains("RUNNING (v1.1.0")
                 && chk.StdOut.Contains("Fixture A")
                 && !chk.StdOut.Contains(token1)
                 && !chk.StdErr.Contains(token1),
                 "DataBridge.McpProxy.exe --check reports running host and connected chart without leaking token");
 
-            // 5. --stop cleanly stops host and exits 0; second --stop also exits 0.
+            // 6. get_usage_guide works via DataBridge.McpProxy with a FRESH ISOLATED host config + empty registry (no ATAS running).
+            var isoDir = Path.Combine(dir, "isolated-no-atas");
+            Directory.CreateDirectory(isoDir);
+            var isoConfig = Path.Combine(isoDir, "config.json");
+            var emptyReg = Path.Combine(isoDir, "empty-registry");
+            Directory.CreateDirectory(emptyReg);
+            var psiNoAtas = new ProcessStartInfo(proxyExe)
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            };
+            psiNoAtas.Environment["DATABRIDGE_ATAS_CONFIG"] = isoConfig;
+            psiNoAtas.Environment["DATABRIDGE_ATAS_BRIDGE_REGISTRY"] = emptyReg;
+            using var proxyNoAtas = Process.Start(psiNoAtas)!;
+            var errNoAtas = proxyNoAtas.StandardError.ReadToEndAsync();
+            try
+            {
+                await proxyNoAtas.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new { jsonrpc = "2.0", id = 1, method = "initialize", @params = new { protocolVersion = "2025-11-25", capabilities = new { }, clientInfo = new { name = "no-atas-test", version = "1" } } }));
+                await proxyNoAtas.StandardInput.WriteLineAsync("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}");
+                await proxyNoAtas.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new { jsonrpc = "2.0", id = 2, method = "tools/call", @params = new { name = "list_charts", arguments = new { } } }));
+                await proxyNoAtas.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new { jsonrpc = "2.0", id = 3, method = "tools/call", @params = new { name = "get_usage_guide", arguments = new { topic = "overview" } } }));
+                await proxyNoAtas.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new { jsonrpc = "2.0", id = 4, method = "tools/call", @params = new { name = "get_usage_guide", arguments = new { topic = "read_completed_bars" } } }));
+                await proxyNoAtas.StandardInput.FlushAsync();
+                var resps = new Dictionary<int, JsonElement>();
+                while (resps.Count < 4)
+                {
+                    var line = await proxyNoAtas.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(20));
+                    if (line is null) throw new Exception("No-ATAS proxy exited unexpectedly. Stderr: " + await errNoAtas);
+                    var doc = JsonDocument.Parse(line).RootElement.Clone();
+                    if (doc.TryGetProperty("id", out var rid)) resps[rid.GetInt32()] = doc;
+                }
+                var lcData = JsonDocument.Parse(resps[2].GetProperty("result").GetProperty("content")[0].GetProperty("text").GetString()!).RootElement;
+                var ovData = JsonDocument.Parse(resps[3].GetProperty("result").GetProperty("content")[0].GetProperty("text").GetString()!).RootElement;
+                var toolData = JsonDocument.Parse(resps[4].GetProperty("result").GetProperty("content")[0].GetProperty("text").GetString()!).RootElement;
+                check(lcData.GetProperty("charts").GetArrayLength() == 0
+                    && ovData.GetProperty("topic").GetString() == "overview" && ovData.GetProperty("version").GetString() == "1.1.0"
+                    && toolData.GetProperty("found").GetBoolean() == true && toolData.GetProperty("name").GetString() == "read_completed_bars",
+                    "Fresh isolated host with empty registry reports 0 charts and serves get_usage_guide overview + exact tool-name topic");
+            }
+            finally
+            {
+                proxyNoAtas.StandardInput.Close();
+                try { await proxyNoAtas.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5)); } catch { proxyNoAtas.Kill(true); }
+                await errNoAtas.WaitAsync(TimeSpan.FromSeconds(5));
+                var stopIso = new ProcessStartInfo(hostExe) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+                stopIso.ArgumentList.Add("--stop");
+                stopIso.Environment["DATABRIDGE_ATAS_CONFIG"] = isoConfig;
+                using var stopProc = Process.Start(stopIso)!;
+                await stopProc.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(15));
+            }
+
+            // 7. --stop cleanly stops host and exits 0; second --stop also exits 0.
             var stop1 = await RunExe(hostExe, "--stop");
             check(stop1.ExitCode == 0, "DataBridge.Host.exe --stop stops running host and exits 0");
             var chkAfter = await RunExe(proxyExe, "--check");

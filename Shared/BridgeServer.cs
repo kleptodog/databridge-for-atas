@@ -84,7 +84,7 @@ public sealed class BridgeServer : IDisposable
                         }
                         data = new { charts = listings, unavailable };
                     }
-                    else if (request.Operation is "list_indicators" or "resolve_indicator" or "read_completed_bars" or "read_completed_bars_by_time")
+                    else if (request.Operation is "list_panels" or "list_indicators" or "resolve_indicator" or "read_completed_bars" or "read_completed_bars_by_time")
                     {
                         if (request.ChartId is null || !_charts.TryGetValue(request.ChartId, out var chart))
                             throw new BridgeException("Reader no longer attached; call list_charts again.");

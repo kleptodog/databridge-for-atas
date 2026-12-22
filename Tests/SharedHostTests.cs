@@ -60,9 +60,9 @@ internal static class SharedHostTests
             {
                 var health = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
                 check(health.GetProperty("service").GetString() == "DataBridge.Atas.Host"
-                    && health.GetProperty("version").GetString() == "1.0.1"
+                    && health.GetProperty("version").GetString() == "1.1.0"
                     && health.GetProperty("collectionTimeoutMinutes").GetInt32() == 120,
-                    "DataBridge.Host exposes branded service identity, version 1.0.1 and configured timeout");
+                    "DataBridge.Host exposes branded service identity, version 1.1.0 and configured timeout");
             }
             using (var r = await none.GetAsync("/health")) check(r.StatusCode == HttpStatusCode.Unauthorized, "Shared HTTP rejects missing token");
             none.DefaultRequestHeaders.Authorization = new("Bearer", "wrong");
@@ -74,12 +74,13 @@ internal static class SharedHostTests
             var init = await Rpc(a, "initialize", new { protocolVersion = "2025-11-25", capabilities = new { }, clientInfo = new { name = "client-a", version = "1" } });
             check(init.TryGetProperty("result", out _), "Shared HTTP initialize compatibility");
             var tls = await Task.WhenAll(Rpc(a, "tools/list", new { }), Rpc(b, "tools/list", new { }));
-            check(tls.All(x => x.GetProperty("result").GetProperty("tools").GetArrayLength() == 10), "Two clients share same ten tool contracts");
+            check(tls.All(x => x.GetProperty("result").GetProperty("tools").GetArrayLength() == 12), "Two clients share same twelve tool contracts");
             var toolNames = tls[0].GetProperty("result").GetProperty("tools").EnumerateArray().Select(t => t.GetProperty("name").GetString()).ToHashSet();
-            check(toolNames.Contains("read_completed_bars") && toolNames.Contains("read_completed_bars_by_time") && toolNames.Contains("read_collected_bars"),
-                "Tool catalog uses generalized *_bars names");
-            check(tls[0].GetProperty("result").GetProperty("tools").EnumerateArray().Count(t => t.GetProperty("annotations").GetProperty("readOnlyHint").GetBoolean()) == 8,
-                "Eight tools declare read-only; collect/cancel declare local writes");
+            check(toolNames.Contains("read_completed_bars") && toolNames.Contains("read_completed_bars_by_time") && toolNames.Contains("read_collected_bars")
+                && toolNames.Contains("list_panels") && toolNames.Contains("get_usage_guide"),
+                "Tool catalog includes generalized *_bars names plus list_panels and get_usage_guide");
+            check(tls[0].GetProperty("result").GetProperty("tools").EnumerateArray().Count(t => t.GetProperty("annotations").GetProperty("readOnlyHint").GetBoolean()) == 10,
+                "Ten tools declare read-only; collect/cancel declare local writes");
             var read = Data(await Rpc(b, "tools/call", new { name = "read_completed_bars", arguments = new { chart_id = chart, expected_revision = revision, start_index = 0, count = 3, indicator_ids = ids } }));
             check(read.GetProperty("bars").GetArrayLength() == 3, "Shared HTTP reads production fixture reader");
             check(read.GetProperty("indicators")[0].GetProperty("series")[0].GetProperty("values")[1].GetProperty("value").GetString() == "71.444858105774628672998112857", "HTTP retains exact decimal values");

@@ -13,6 +13,7 @@ namespace ATAS.Indicators
     {
         public string Id => name; public string Name => name;
         public bool IsHidden { get; set; } public bool IsVisible => true;
+        public bool ShowZeroValue { get; set; } = true;
         public int ExtraCount { get; set; }
         public int Count => values.Length + ExtraCount;
         public VisualMode VisualType { get; set; }
@@ -53,6 +54,7 @@ namespace ATAS.Indicators
         public void Notify(string? property) => PropertyChanged?.Invoke(this, new(property));
         public bool IsDisposed { get; set; }
         public bool IsLoading { get; set; }
+        public bool Visible { get; set; } = true;
         public IndicatorDataProvider? DataProvider { get; set; }
         public IChart? ChartInfo => DataProvider?.ChartInfo;
         public InstrumentInfo? InstrumentInfo { get; set; } = new("FIXTURE");
@@ -74,12 +76,36 @@ namespace Advanced_Time_And_Sales.Indicators.other
     {
         object SyncRoot { get; }
         IEnumerable<ATAS.Indicators.Indicator> Indicators { get; }
+        string Id { get; set; }
+        bool IsChart { get; }
+        bool OverlayOnPrice { get; set; }
+        bool IsEmpty { get; }
+        bool IsHidden { get; set; }
+        bool Collapsed { get; set; }
     }
     public sealed class FixturePanel : IPanel
     {
         public object SyncRoot { get; } = new();
         public List<ATAS.Indicators.Indicator> Items { get; } = [];
         public IEnumerable<ATAS.Indicators.Indicator> Indicators => Items;
+        public string Id { get; set; } = "1";
+        public bool? IsChartOverride { get; set; }
+        public bool? OverlayOnPriceOverride { get; set; }
+        public bool ThrowOnIsChart { get; set; }
+        public bool ThrowOnOverlayOnPrice { get; set; }
+        public bool IsChart => ThrowOnIsChart
+            ? throw new NotSupportedException("IsChart unavailable in fixture")
+            : IsChartOverride ?? Id == "Chart";
+        public bool OverlayOnPrice
+        {
+            get => ThrowOnOverlayOnPrice
+                ? throw new NotSupportedException("OverlayOnPrice unavailable in fixture")
+                : OverlayOnPriceOverride ?? Id == "Chart";
+            set => OverlayOnPriceOverride = value;
+        }
+        public bool IsEmpty => Items.Count == 0;
+        public bool IsHidden { get; set; }
+        public bool Collapsed { get; set; }
     }
 }
 namespace OFT.Platform.ViewModels.Charting

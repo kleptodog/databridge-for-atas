@@ -79,6 +79,7 @@ public sealed class HistoryCollector
          e.Message.Contains("reader busy", StringComparison.OrdinalIgnoreCase) ||
          e.Message.StartsWith("Read exceeded the 250 ms chart work budget", StringComparison.Ordinal) ||
          e.Message == "Chart bridge unavailable or expired. Call list_charts again." ||
+         e.Message == Wire.PanelMembershipChangedMessage ||
          // Reader uses this combined error when CurrentBar grows DURING a page.
          // Repeat the original request/revision, never refresh identity: an actual
          // reload/settings/inventory change must still fail the retry's validation.
@@ -119,13 +120,22 @@ public sealed class HistoryCollector
             ?? throw new BridgeException("Selected indicator was removed or replaced.")).ToArray();
         if (selected.Any(i => i.Loading || i.Disposed)) throw new BridgeException("Selected indicator is loading or disposed.");
         if (selected.Any(i => i.Series.Length == 0)) throw new BridgeException("Selected indicator has no stored series.");
-        if ((long)rows * selected.Sum(i => i.Series.Length) > 10_000_000)
-            throw new BridgeException("Capture exceeds 10000000 series cells; select fewer indicators or bars.");
+        int totalSeries = selected.Sum(i => i.Series.Length);
+        long totalCells = (long)rows * totalSeries;
+        if (totalCells > 10_000_000)
+        {
+            int maxBars = totalSeries > 0 ? (int)(10_000_000L / totalSeries) : 0;
+            throw new BridgeException(
+                $"Capture exceeds the 10000000 total capture series-cell limit (smaller page_size cannot bypass this limit): " +
+                $"{rows} bars x {selected.Length} indicator IDs ({totalSeries} total series) = {totalCells} cells. " +
+                $"Select fewer indicators or <= {maxBars} bars (per-page limit is {Wire.MaxCells} cells).");
+        }
         // Split both on indicator count and series-cell capacity, including a single very wide indicator.
         var batches = new List<string[]>(); var batch = new List<string>(); int series = 0;
         foreach (var indicator in selected)
         {
-            if (indicator.Series.Length > Wire.MaxCells) throw new BridgeException("One indicator exceeds the per-request series limit.");
+            if (indicator.Series.Length > Wire.MaxCells)
+                throw new BridgeException($"One indicator ({indicator.InstanceId}) has {indicator.Series.Length} total series, exceeding the {Wire.MaxCells} per-page series-cell limit.");
             if (batch.Count == 64 || series + indicator.Series.Length > Wire.MaxCells)
             { batches.Add(batch.ToArray()); batch.Clear(); series = 0; }
             batch.Add(indicator.InstanceId); series += indicator.Series.Length;
@@ -157,7 +167,7 @@ public sealed class HistoryCollector
             await File.WriteAllBytesAsync(Path.Combine(dir, "collection-policy.json"), Bytes(new {
                 collectionTimeoutMinutes = CollectionTimeoutMinutes, retryDelaysMs = RetryDelaysMs,
                 requestedPageSize = pageSize, effectivePageSize = plan.PageSize,
-                transientErrors = new[] { "reader/panel busy", "250 ms chart work budget", "EndOfStreamException", "bridge request/connection timeout", "bridge unavailable/expired (same frozen chart identity only)", "in-page chart/inventory race (retry original revision only)" },
+                transientErrors = new[] { "reader/panel busy", "panel membership changed during read", "250 ms chart work budget", "EndOfStreamException", "bridge request/connection timeout", "bridge unavailable/expired (same frozen chart identity only)", "in-page chart/inventory race (retry original revision only)" },
                 cutoffIndex = plan.Start + plan.Count - 1,
                 appendPolicy = "Frozen cutoff; appends after cutoff do not extend capture. Retry rejected pages with ORIGINAL revision, never silently refresh identity.",
                 adaptivePaging = false, automaticResume = false

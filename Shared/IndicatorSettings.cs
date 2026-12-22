@@ -57,15 +57,23 @@ public static class IndicatorSettings
         }
         return new(values, unavailable, "Public editable scalar UI settings plus common period properties. Non-scalar, hidden and private settings are not fully covered; source identity is separate.");
     }
+    public static IndicatorListing[] FilterByPanel(IEnumerable<IndicatorListing> items, BridgeRequest query)
+        => items.Where(i =>
+            (query.Panel == null || i.Panel == query.Panel)
+            && (query.PanelId == null || i.PanelId == query.PanelId)
+            && (query.PanelIndex == null || i.PanelIndex == query.PanelIndex)
+            && (query.IsPricePanel == null || (i.IsPricePanel.HasValue && i.IsPricePanel.Value == query.IsPricePanel.Value))
+            && (query.Visible == null || (i.Visible.HasValue && i.Visible.Value == query.Visible.Value)))
+            .ToArray();
+
     public static IndicatorListing[] Resolve(IEnumerable<IndicatorListing> items, BridgeRequest query)
     {
         if (string.IsNullOrWhiteSpace(query.TypeName) && string.IsNullOrWhiteSpace(query.Name))
-            throw new BridgeException("Specify type_name or name; optionally refine by settings, panel and series_id.");
-        return items.Where(i => !i.Loading && !i.Disposed
+            throw new BridgeException("Specify type_name or name; optionally refine by settings, panel, panel_id, panel_index, is_price_panel, visible and series_id.");
+        return FilterByPanel(items, query).Where(i => !i.Loading && !i.Disposed
             && (query.TypeName == null || i.Type == query.TypeName || i.Type.Split('.').Last() == query.TypeName)
             && (query.Name == null || string.Equals(i.Name, query.Name, StringComparison.OrdinalIgnoreCase)
                 || string.Equals(i.CustomName, query.Name, StringComparison.OrdinalIgnoreCase))
-            && (query.Panel == null || i.Panel == query.Panel)
             && (query.SeriesId == null || i.Series.Any(s => s.Id == query.SeriesId))
             && (query.Settings == null || query.Settings.All(p => i.Settings.Values.TryGetValue(p.Key, out var v) && v == p.Value)))
             .ToArray();

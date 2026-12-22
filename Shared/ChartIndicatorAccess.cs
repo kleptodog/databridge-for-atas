@@ -1,21 +1,34 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using System.Threading;
 using ATAS.Indicators;
 
 namespace DataBridge.Atas.Bridge;
 
-/// <summary>Undocumented ATAS implementation access for reading existing attached indicators. No calculation or cloning of siblings.</summary>
+public sealed record ChartPanelSnapshot(
+    object Panel,
+    string? PlatformPanelId,
+    bool? IsChart,
+    bool? OverlayOnPrice,
+    bool? IsEmpty,
+    Indicator[] Indicators);
+
+/// <summary>Undocumented ATAS implementation access for reading existing attached indicators and panel membership. No calculation or cloning of siblings.</summary>
 public static class ChartIndicatorAccess
 {
     private const string CoreType = "OFT.Platform.ViewModels.Charting.ChartCore";
     private const string PanelType = "Advanced_Time_And_Sales.Indicators.other.IPanel";
+    public const string PanelMembershipChangedMessage = Wire.PanelMembershipChangedMessage;
 
     // Call on the platform GUI thread, outside OnCalculate. Returned references can
     // subsequently be detached/disposed; this is not an atomic market-data snapshot.
-    public static Indicator[] GetChartIndicators(IChart chart)
+    // Preserves empty panels and raw panel order (ChartData.Panels collection order).
+    // Throws a retryable BridgeException if the same Indicator reference appears in
+    // more than one panel during capture.
+    public static ChartPanelSnapshot[] GetChartPanels(IChart chart)
     {
         FieldInfo? coreField = null;
         for (Type? type = chart.GetType(); type != null; type = type.BaseType)
@@ -35,20 +48,43 @@ public static class ChartIndicatorAccess
         var panels = data.GetType().GetField("Panels")?.GetValue(data)
             ?? throw new NotSupportedException("ChartData.Panels was not found.");
 
-        var result = new List<Indicator>();
+        var rawPanels = Snapshot(panels, panels);
+        var result = new List<ChartPanelSnapshot>(rawPanels.Length);
         var seen = new HashSet<Indicator>(ReferenceEqualityComparer.Instance);
-        foreach (var panel in Snapshot(panels, panels))
-            foreach (var indicator in GetPanelIndicators(panel))
-                if (seen.Add(indicator)) result.Add(indicator);
+        foreach (var panel in rawPanels)
+        {
+            var contract = FindPanelContract(panel);
+            var indicators = GetPanelIndicators(panel, contract);
+            foreach (var indicator in indicators)
+            {
+                if (!seen.Add(indicator))
+                    throw new BridgeException(PanelMembershipChangedMessage);
+            }
+            string? platformId = TryReadString(contract, panel, "Id");
+            bool? isChart = TryReadBool(contract, panel, "IsChart");
+            bool? overlayOnPrice = TryReadBool(contract, panel, "OverlayOnPrice");
+            bool? isEmpty = TryReadBool(contract, panel, "IsEmpty");
+            result.Add(new ChartPanelSnapshot(panel, platformId, isChart, overlayOnPrice, isEmpty, indicators));
+        }
         return result.ToArray();
     }
 
+    public static Indicator[] GetChartIndicators(IChart chart)
+        => GetChartPanels(chart).SelectMany(p => p.Indicators).ToArray();
+
     public static Indicator[] GetPanelIndicators(object panel)
+        => GetPanelIndicators(panel, FindPanelContract(panel));
+
+    private static Type FindPanelContract(object panel)
     {
         Type? contract = null;
         foreach (var type in panel.GetType().GetInterfaces())
             if (type.FullName == PanelType) contract = type;
-        if (contract == null) throw new NotSupportedException("Container does not implement internal IPanel.");
+        return contract ?? throw new NotSupportedException("Container does not implement internal IPanel.");
+    }
+
+    private static Indicator[] GetPanelIndicators(object panel, Type contract)
+    {
         var sync = contract.GetProperty("SyncRoot")?.GetValue(panel)
             ?? throw new NotSupportedException("IPanel.SyncRoot is unavailable.");
         if (!Monitor.TryEnter(sync)) throw new InvalidOperationException("Panel busy; capture again.");
@@ -66,6 +102,28 @@ public static class ChartIndicatorAccess
             return result.ToArray();
         }
         finally { Monitor.Exit(sync); }
+    }
+
+    private static string? TryReadString(Type contract, object panel, string propertyName)
+    {
+        try
+        {
+            var prop = contract.GetProperty(propertyName) ?? panel.GetType().GetProperty(propertyName);
+            return prop?.GetValue(panel) as string;
+        }
+        catch { return null; }
+    }
+
+    private static bool? TryReadBool(Type contract, object panel, string propertyName)
+    {
+        try
+        {
+            // IPanel.IsChart is a default interface member on both ATAS Classic and ATAS X,
+            // so look up on the IPanel contract first before falling back to concrete type.
+            var prop = contract.GetProperty(propertyName) ?? panel.GetType().GetProperty(propertyName);
+            return prop?.GetValue(panel) is bool value ? value : null;
+        }
+        catch { return null; }
     }
 
     private static object[] Snapshot(object items, object sync)

@@ -44,7 +44,7 @@ async Task<JsonElement> Read(BridgeRequest req) => Json(await reader.ExecuteAsyn
 var list = await Read(new("list_indicators"));
 var items = list.GetProperty("indicators").EnumerateArray().ToArray();
 Check(items.Length == 2, "Existing instances across panels; reader excluded");
-Check(list.GetProperty("chart").GetProperty("readerVersion").GetString() == "1.0.1", "DataBridgeReader reports version 1.0.1");
+Check(list.GetProperty("chart").GetProperty("readerVersion").GetString() == "1.1.0", "DataBridgeReader reports version 1.1.0");
 string[] ids = items.Select(x => x.GetProperty("instanceId").GetString()!).ToArray();
 Check(ids[0] != ids[1], "Same-name indicators have distinct identity");
 string revision = list.GetProperty("chart").GetProperty("revision").GetString()!;
@@ -112,6 +112,7 @@ request = request with { ExpectedRevision = list.GetProperty("chart").GetPropert
 await Reject(async () => { using var s = new MemoryStream(new byte[] { 255, 255, 255, 127 }); await Wire.ReadAsync<BridgeRequest>(s, default); }, "length", "Oversized IPC frame refused before allocation");
 
 await MappingTests.Run(Check, Reject);
+await Phase1Tests.Run(Check, Reject, evidence);
 await ChartMetadataTests.Run(Check, Reject);
 await BridgeTimeoutTests.Run(Check);
 await HistoryTests.Run(Check, Reject, evidence);

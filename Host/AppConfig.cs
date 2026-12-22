@@ -17,7 +17,7 @@ public static class AppConfig
     public const string ServiceName = "DataBridge.Atas.Host";
     public static readonly string ServiceVersion =
         typeof(AppConfig).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
-        ?? "1.0.1";
+        ?? "1.1.0";
     public const string ConfigEnvVar = "DATABRIDGE_ATAS_CONFIG";
     public const int DefaultPortStart = 4825;
     public const int DefaultPortEnd = 4899;

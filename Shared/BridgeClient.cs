@@ -39,8 +39,15 @@ public sealed class BridgeClient
             await Wire.WriteAsync(pipe, request, timeout.Token);
             var result = await Wire.ReadAsync<JsonElement>(pipe, timeout.Token);
             if (!result.GetProperty("ok").GetBoolean())
-                throw new BridgeException(result.GetProperty("error").GetString() ?? "Reader failed.");
-            return result.GetProperty("data").Clone();
+            {
+                string error = result.GetProperty("error").GetString() ?? "Reader failed.";
+                if (request.Operation == "list_panels" && error == "Unknown read-only operation.")
+                    throw new BridgeException("This chart's DataBridge Reader does not support list_panels (likely v1.0.1). Update DataBridge Reader to 1.1.0+ and restart ATAS.");
+                throw new BridgeException(error);
+            }
+            var data = result.GetProperty("data").Clone();
+            VerifyFilterAcknowledgement(request, data);
+            return data;
         }
         catch (OperationCanceledException e) when (!ct.IsCancellationRequested)
         {
@@ -50,6 +57,23 @@ public sealed class BridgeClient
         {
             throw new BridgeRequestTimeoutException("ATAS bridge connection timed out; the collection was not cancelled.", e);
         }
+    }
+
+    public static void VerifyFilterAcknowledgement(BridgeRequest request, JsonElement data)
+    {
+        if (request.Operation is not ("list_indicators" or "resolve_indicator") || !Wire.HasNewPanelFilter(request))
+            return;
+
+        if (!data.TryGetProperty("appliedFilters", out var ack) || ack.ValueKind != JsonValueKind.Object)
+            throw new BridgeException("This chart's DataBridge Reader did not acknowledge requested panel filters (likely v1.0.1); refusing to return an unfiltered chart. Update DataBridge Reader to 1.1.0+ and restart ATAS.");
+
+        string? ackPanelId = ack.TryGetProperty("panelId", out var pidEl) && pidEl.ValueKind == JsonValueKind.String ? pidEl.GetString() : null;
+        int? ackPanelIndex = ack.TryGetProperty("panelIndex", out var idxEl) && idxEl.ValueKind == JsonValueKind.Number ? idxEl.GetInt32() : null;
+        bool? ackIsPrice = ack.TryGetProperty("isPricePanel", out var priceEl) && priceEl.ValueKind is JsonValueKind.True or JsonValueKind.False ? priceEl.GetBoolean() : null;
+        bool? ackVisible = ack.TryGetProperty("visible", out var visEl) && visEl.ValueKind is JsonValueKind.True or JsonValueKind.False ? visEl.GetBoolean() : null;
+
+        if (ackPanelId != request.PanelId || ackPanelIndex != request.PanelIndex || ackIsPrice != request.IsPricePanel || ackVisible != request.Visible)
+            throw new BridgeException("DataBridge Reader returned mismatched panel filter acknowledgement; refusing to return an unfiltered or wrongly scoped inventory.");
     }
 
     public async Task<object> ListChartsAsync(CancellationToken ct)
