@@ -6,7 +6,7 @@ Ask your AI assistant about the charts you already use in **ATAS Classic** or **
 > **Which indicator values can DataBridge read?**
 > DataBridge reads only the numeric values an indicator stores for each bar in an ATAS `ValueDataSeries`. Depending on the indicator's design, these may represent calculated values, signal locations, price levels or other information used to display the indicator on the chart.
 >
-> Indicators that do not store their calculated values in a `ValueDataSeries` may still be identified by DataBridge but may return no numeric values or a series of zeros. **These zeros should not be interpreted as meaningful indicator readings.**
+> Indicators that do not store their calculated values in a `ValueDataSeries` may still be identified by DataBridge but may return no numeric values or a series of zeros. These zeros should not be interpreted as meaningful indicator readings.
 
 ## What it does
 
