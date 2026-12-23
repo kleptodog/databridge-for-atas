@@ -5,8 +5,6 @@ Ask your AI assistant about the charts you already use in **ATAS Classic** or **
 > [!IMPORTANT]
 > **Which indicator values can DataBridge read?**
 > DataBridge reads only the numeric values an indicator stores for each bar in an ATAS `ValueDataSeries`. An indicator can appear in the list even when some or all of its signals are available only as chart drawings.
->
-> For example, the built-in ATAS **Absorption** indicator draws price levels as horizontal lines. Its hidden numeric series can return zero even when those lines are visible. **A zero in that series does not mean there was no absorption.**
 
 ## What it does
 
