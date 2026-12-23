@@ -1,5 +1,7 @@
 # DataBridge for ATAS
 
+**[Online documentation](https://github.com/kleptodog/databridge-for-atas/blob/main/docs/USER_GUIDE.md)** · [Quick install](#quick-install) · [Connect your AI app](docs/CONNECTION_GUIDE.md) · [Troubleshooting](docs/CONNECTION_GUIDE.md#if-something-goes-wrong)
+
 Ask your AI assistant about the charts you already use in **ATAS Classic** or **ATAS X**. DataBridge is a free, read-only local bridge for Windows that connects ATAS to MCP-compatible AI apps—letting you inspect completed bars, check provisional live values, discover indicators by panel or visibility, and capture verified bar history for offline analysis.
 
 > [!IMPORTANT]

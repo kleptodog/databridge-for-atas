@@ -1,5 +1,7 @@
 # DataBridge for ATAS — Connection Guide
 
+[Online documentation](https://github.com/kleptodog/databridge-for-atas/blob/main/docs/USER_GUIDE.md) · [Setup prompt](#step-2-connect-your-ai-app-one-time-setup) · [Test the connection](#step-3-test-the-connection) · [Troubleshooting](#if-something-goes-wrong)
+
 You don't need to edit configuration files by hand. Once **DataBridge for ATAS** is installed on your PC, follow the three steps below once to connect your AI app.
 
 ---

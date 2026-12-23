@@ -1,5 +1,11 @@
 # DataBridge for ATAS — User Guide (v1.1.0)
 
+**[Install DataBridge](https://github.com/kleptodog/databridge-for-atas#quick-install)** · [Connect your AI app](CONNECTION_GUIDE.md) · [Read your first values](#read-your-first-values) · [Troubleshooting](CONNECTION_GUIDE.md#if-something-goes-wrong)
+
+Bookmark the [online guide](https://github.com/kleptodog/databridge-for-atas/blob/main/docs/USER_GUIDE.md) for the latest instructions. Updates appear here between releases. The guides in your Start menu and the built-in AI help describe the version you installed.
+
+[Compatibility](COMPATIBILITY.md) · [Release notes](RELEASE_NOTES_v1.1.0.md) · [Test checklist](PILOT_CHECKLIST.md)
+
 **Completed-bar tools (`read_completed_bars`, `read_completed_bars_by_time`, `collect_completed_history`) strictly exclude the forming bar. A separate `read_current_values` tool returns an explicitly provisional snapshot of the forming bar's latest stored numeric values.**
 
 Use completed-bar tools for backtesting, bar-close checks, and loaded chart history. Use `read_current_values` when you want to ask what your chart indicators currently store right now (with optional side-by-side comparison to the last completed bar).
@@ -29,7 +35,28 @@ The supported operating arrangement is **ATAS Classic or ATAS X**, one platform 
 
 The host runs independently of your AI application. A running service does not mean an AI is continuously watching your chart. Normal reads happen on demand when requested. A background history capture is a finite data-collection job, not a live signal watcher.
 
+## Read your first values
+
+After [connecting your AI app](CONNECTION_GUIDE.md), try this prompt on a chart with RSI. If you have several charts or RSI indicators, choose the one you want when prompted.
+
+```text
+Use DataBridge for ATAS to list my registered charts. Let me pick one.
+Find RSI on that chart and show me its period. If there are several, let me choose.
+Show the last five completed bars in a table with bar index, time, closing price and RSI.
+```
+
+To compare the completed reading with the bar still forming, follow up with this request.
+
+```text
+Use read_current_values with include_last_completed set to true for the same RSI.
+Show the price and RSI for each bar side by side. Label the forming bar as provisional.
+```
+
+The forming bar can change with each tick. Some indicators update only when a bar closes. Use the bar index to match readings to candles, as more than one bar can have the same timestamp.
+
 ## Capabilities & main service methods
+
+DataBridge reads only the numeric values an indicator stores for each bar in an ATAS `ValueDataSeries`. Depending on the indicator's design, these may represent calculated values, signal locations, price levels or other information used to display the indicator on the chart.
 
 DataBridge v1.1.0 exposes **13 MCP tools** (**11 read-only**, 2 local-write) covering built-in help, chart/panel/indicator discovery, completed-bar reads, provisional current-value reads, and full loaded-history downloads:
 
